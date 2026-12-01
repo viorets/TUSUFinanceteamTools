@@ -325,6 +325,7 @@
         .filters-container { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
         .cx-main { flex-direction: column; align-items: stretch; justify-content: flex-start; min-width: 0; }
         .cx-bar { margin-bottom: 4px; }
+        .cx-bar .gc-btn svg { margin-left: 6px; vertical-align: -2px; } /* the chevron: Download SVG opens a menu */
         .cx-status { margin: 0 0 8px; min-height: 1.4em; font-size: 13px; color: var(--ink-2); }
         .cx-status.cx-error { color: var(--danger); font-weight: 600; }
         .cx-stage { min-width: 0; }
@@ -598,7 +599,7 @@
         <div class="main-content cx-main">
             <div class="gc-bar cx-bar">
                 <h2 class="gc-h">Chart</h2>
-                <button type="button" class="gc-btn gc-primary" id="exportSvgBtn" disabled>Download SVG</button>
+                <button type="button" class="gc-btn gc-primary" id="exportSvgBtn" aria-haspopup="menu" disabled>Download SVG<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             </div>
             <p class="cx-status" id="chartStatus" role="status"></p>
             <div class="cx-stage">

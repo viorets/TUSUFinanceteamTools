@@ -111,8 +111,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-rim), var(--glass-shadow);
 }
-/* Editor bars float over white documents: in dark mode they take a denser tint so light text keeps its contrast. */
-.mk-bar, .oe-bar { background: var(--glass-bar-tint, var(--glass-tint)); }
+/* Editor bars and menus float over white documents and charts: in dark mode they take a denser tint so light text
+   keeps its contrast (thin glass let the white page through: menu notes measured 2.6:1). */
+.mk-bar, .oe-bar, .vt-menu { background: var(--glass-bar-tint, var(--glass-tint)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, .side, .sidebar, .chart-grid, .mk-bar, .oe-bar, .xe-pop, .xe-hint, .de-pop, .vt-menu, .vt-help { background: var(--glass-solid); }
 }

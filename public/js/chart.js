@@ -457,7 +457,7 @@ export function openChart(root) {
     async function exportSVG(target = 'standard') {
         if (!Plotly) return; // the button is enabled only once a chart is drawn
         const opts = { format: 'svg', width: 1000, height: 700, filename: 'analytics_chart_export' };
-        if (target === 'standard' && !gradientCheckbox.checked) return Plotly.downloadImage(gd, opts);
+        if (target === 'standard' && !gradientCheckbox.checked) { await Plotly.downloadImage(gd, opts); chartStatus('SVG downloaded (Standard)'); return; }
         // Plotly draws the export afresh, so the gradient (and the editing build) go into the exported SVG before it is saved.
         const url = await Plotly.toImage(gd, opts);
         const doc = new DOMParser().parseFromString(decodeURIComponent(url.slice(url.indexOf(',') + 1)), 'image/svg+xml');
@@ -468,7 +468,7 @@ export function openChart(root) {
             chartStatus(target === 'illustrator'
                 ? `SVG for Illustrator: ${r.series} series${r.merged ? `, ${r.merged} area${r.merged > 1 ? 's' : ''} as one shape each` : ''}`
                 : `SVG for Canva: ${r.series} series, each a group`);
-        }
+        } else chartStatus('SVG downloaded (Standard, gradient fill)');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }));
         a.download = name + '.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

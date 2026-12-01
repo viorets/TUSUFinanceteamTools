@@ -223,8 +223,11 @@ export function actionMenu(btn, items, onPick, { focus = null } = {}) {
   if (!m) { m = document.createElement('div'); m.className = 'vt-menu'; m.setAttribute('role', 'menu'); box.append(m); }
   m.innerHTML = items.map(([v, label, note]) => `<button type="button" role="menuitem" data-v="${v}">${label}<small>${note}</small></button>`).join('');
   btn.setAttribute('aria-haspopup', 'menu');
+  // Placed by its real width (long notes make it wider than its minimum): right-aligned to the button, 8px from
+  // the window edges, and never wider than the window.
   const r = btn.getBoundingClientRect();
-  m.hidden = false; m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, Math.min(r.right - 240, innerWidth - 248))}px`;
+  m.hidden = false; m.style.top = `${r.bottom + 6}px`; m.style.left = '8px'; // measured where it has room (width cap: view-tools.css)
+  const w = m.offsetWidth; m.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
   (m.querySelector(`button[data-v="${focus}"]`) || m.querySelector('button')).focus();
   const close = (e) => { if (e && m.contains(e.target)) return; m.hidden = true; removeEventListener('pointerdown', close, true); removeEventListener('keydown', key, true); };
   const key = (e) => {
