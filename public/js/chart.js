@@ -4,6 +4,8 @@
 // (js/libs.js), so opening the site does not download them.
 import { xlsx, plotly } from './libs.js';
 import { gradientize } from './gradient.js';
+import { forEditing } from './chart-svg.js';
+import { actionMenu } from './view-tools.js';
 import { pairHex } from './hex-color.js';
 import { currentTheme, CHART_FONTS, fontStack } from './themes.js';
 
@@ -22,6 +24,7 @@ export function openChart(root) {
     let filteredData = [];
     let columns = [];
     let filterState = {};
+    let seriesNames = []; // the drawn chart's series, in drawing order
 
     const fileInput = $('fileInput');
     const chartTypeSelect = $('chartType');
@@ -102,7 +105,14 @@ export function openChart(root) {
         });
     });
 
-    exportSvgBtn.addEventListener('click', exportSVG);
+    // Download SVG: a menu of builds named by the app the file is for; the last choice is remembered and focused.
+    const SVG_BUILDS = [['standard', 'Standard', 'For Word, PowerPoint and the web'],
+        ['illustrator', 'For Illustrator', 'Each area is one shape: move a point and the fill and line move together'],
+        ['canva', 'For Canva', 'Each series is a group: its fill, line and markers move together']];
+    exportSvgBtn.addEventListener('click', () => {
+        let last = null; try { last = localStorage.getItem('chart-svg-target'); } catch { /* storage off */ }
+        actionMenu(exportSvgBtn, SVG_BUILDS, (v) => { try { localStorage.setItem('chart-svg-target', v); } catch { /* not kept */ } exportSVG(v); }, { focus: last });
+    });
 
     // Status line above the chart; errors in red.
     const statusEl = $('chartStatus');
@@ -406,6 +416,8 @@ export function openChart(root) {
             });
         }
 
+        seriesNames = traces.map((t) => t.name || (['pie', 'treemap'].includes(t.type) ? xCol : yCol)); // ids in the editing SVGs
+
         const layout = {
             font: { family: themeFont, color: themeFg },
             paper_bgcolor: '#ffffff',
@@ -441,17 +453,25 @@ export function openChart(root) {
         });
     }
 
-    async function exportSVG() {
+    // target: 'standard' (as before), 'illustrator' or 'canva' (js/chart-svg.js).
+    async function exportSVG(target = 'standard') {
         if (!Plotly) return; // the button is enabled only once a chart is drawn
         const opts = { format: 'svg', width: 1000, height: 700, filename: 'analytics_chart_export' };
-        if (!gradientCheckbox.checked) return Plotly.downloadImage(gd, opts);
-        // Plotly draws the export afresh, so the gradient goes into the exported SVG before it is saved.
+        if (target === 'standard' && !gradientCheckbox.checked) return Plotly.downloadImage(gd, opts);
+        // Plotly draws the export afresh, so the gradient (and the editing build) go into the exported SVG before it is saved.
         const url = await Plotly.toImage(gd, opts);
         const doc = new DOMParser().parseFromString(decodeURIComponent(url.slice(url.indexOf(',') + 1)), 'image/svg+xml');
-        gradientize(doc.documentElement);
+        if (gradientCheckbox.checked) gradientize(doc.documentElement);
+        let name = opts.filename;
+        if (target !== 'standard') {
+            const r = forEditing(doc, target, seriesNames); name += target === 'illustrator' ? '-illustrator' : '-canva';
+            chartStatus(target === 'illustrator'
+                ? `SVG for Illustrator: ${r.series} series${r.merged ? `, ${r.merged} area${r.merged > 1 ? 's' : ''} as one shape each` : ''}`
+                : `SVG for Canva: ${r.series} series, each a group`);
+        }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }));
-        a.download = opts.filename + '.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        a.download = name + '.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
 
     // Chart font: kept in this browser; its faces load before the chart redraws.

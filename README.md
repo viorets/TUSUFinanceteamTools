@@ -13,7 +13,11 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 - Text categories (months, weeks, names) keep the order of the rows in the file; numbers are sorted. Bar, pie and treemap sort largest first
 - A file that cannot be read, an empty sheet or a one-column sheet gets a clear message; so does a filter that leaves no rows
 - **Gradient fill**: bars, area fills, pie/donut slices and treemap tiles fade from their colour to a lighter tint, on screen and in the SVG (plain `fill="url(#…)"`, so PowerPoint and Canva read it)
-- Filter the rows, then export the chart as **SVG**
+- Filter the rows, then export the chart as **SVG**. **Download SVG** offers three builds, and remembers the last one picked:
+  - **Standard**: as before, for Word, PowerPoint and the web.
+  - **For Illustrator**: no clipping masks; each series is one group (`series-<name>`, with `markers-…` and `labels-…` inside); each area is one closed shape with its fill and its line together (the outline is dashed so that it shows on the top edge only), so moving a point moves both.
+  - **For Canva**: no clipping masks; each series is one group, and an area keeps its fill and line as two shapes in that group.
+  - Both editing builds write colours and line widths as plain attributes (`fill="#006371"`) and keep the gradient fill if it is on. They look the same as Standard.
 
 ### Excel to Word table
 - Upload an Excel file and pick the sheet
@@ -135,6 +139,7 @@ Everything runs in the browser and needs the internet for its libraries. Drafts,
 public/index.html                   # the app page: side navigation, each tool's markup, the PDF/Excel/Word file handling, and TOOLS (the registry that loads each tool when it is first shown)
 public/js/libs.js                   # loads SheetJS, Plotly and JSZip once, when a tool first needs them
 public/js/chart.js                  # Chart from Excel (Plotly; SVG download)
+public/js/chart-svg.js              # the chart SVG for Illustrator and for Canva (forEditing)
 public/js/pdf-markup.js             # PDF editor module
 public/css/markup.css               # PDF editor styles
 public/js/gantt.js                  # Gantt Chart Creator (layout → SVG and PNG)

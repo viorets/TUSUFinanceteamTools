@@ -216,7 +216,8 @@ export function toast(box, text, ms = 3500) {
 
 // A small menu under `btn` (the Download button's file formats): items [[value, label, note]]; onPick(value). Placed
 // in the button's editor box, so it shows in full screen too; Escape or a click outside closes it.
-export function actionMenu(btn, items, onPick) {
+// `focus`: the value of the item that takes the focus when the menu opens (the first item if not given).
+export function actionMenu(btn, items, onPick, { focus = null } = {}) {
   const box = btn.closest('.oe, .mk') || document.body; // in the editor, so the menu is not behind it in full screen
   let m = box.querySelector(':scope > .vt-menu');
   if (!m) { m = document.createElement('div'); m.className = 'vt-menu'; m.setAttribute('role', 'menu'); box.append(m); }
@@ -224,7 +225,7 @@ export function actionMenu(btn, items, onPick) {
   btn.setAttribute('aria-haspopup', 'menu');
   const r = btn.getBoundingClientRect();
   m.hidden = false; m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, Math.min(r.right - 240, innerWidth - 248))}px`;
-  m.querySelector('button').focus();
+  (m.querySelector(`button[data-v="${focus}"]`) || m.querySelector('button')).focus();
   const close = (e) => { if (e && m.contains(e.target)) return; m.hidden = true; removeEventListener('pointerdown', close, true); removeEventListener('keydown', key, true); };
   const key = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); btn.focus(); return; }
