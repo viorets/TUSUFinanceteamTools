@@ -163,7 +163,7 @@ public/css/markup.css               # PDF editor styles
 public/js/gantt.js                  # Gantt Chart Creator (layout → SVG and PNG)
 public/css/gantt.css                # Gantt Chart Creator styles
 public/css/batch.css                # Merge PDFs and Rename files styles
-public/js/view-tools.js             # zoom, full screen, menus, notices and icons (ICON, BI) shared by the tools
+public/js/view-tools.js             # shared parts: zoom, full screen, menus, notices, icons (ICON, BI), openCard (open-a-file card with drop and paste), progress (bar with Cancel), findingsPanel (filterable findings list)
 public/css/view-tools.css           # their styles, and the HEX field
 public/js/hex-color.js              # HEX entry beside every colour picker
 public/js/word-table.js             # Excel to Word table with Word table styles
