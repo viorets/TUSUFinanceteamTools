@@ -432,7 +432,6 @@
         .ed-empty .ed-ic { color: var(--primary); }
         .ed-empty h2 { margin: 8px auto 6px; font-size: 20px; } /* gradient title: css/themes.css */
         .ed-empty p { margin: 0 0 4px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
-        .ed-empty .ed-open { width: auto; margin: 16px auto 8px; padding: 12px 28px; }
         .ed-empty .ed-limit { font-size: 13px; }
         .ed-empty .ed-help { margin: 16px 0 0; font-size: 13px; line-height: 1.5; text-align: left; }
         .ed-drop .main-content { box-shadow: 0 0 0 3px var(--accent); }
@@ -616,16 +615,7 @@
             </div>
             <p class="cx-status" id="chartStatus" role="status"></p>
             <div class="cx-stage">
-                <div class="cx-empty" id="chartEmpty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg>
-                    <h3>Make a chart from an Excel sheet</h3>
-                    <p>Pick a sheet with column names in the first row, such as months and amounts. The chart takes the team colours, and the SVG pastes sharp into Word, PowerPoint and Canva.</p>
-                    <div class="cx-acts">
-                        <button type="button" class="action-btn" id="chartOpen">Open a file</button>
-                        <button type="button" class="gc-btn" id="chartExample">Try an example</button>
-                    </div>
-                    <p class="cx-muted">.xlsx, .xls or .csv · the file stays on this device</p>
-                </div>
+                <div id="chartEmpty"></div> <!-- the open-a-file card: js/chart.js (openCard) -->
                 <div id="chart" hidden></div>
             </div>
         </div>
@@ -643,15 +633,8 @@
         <input type="file" id="pdfFileInput" class="ed-file" accept="application/pdf,.pdf" tabindex="-1" aria-hidden="true">
         <div class="main-content ed-main">
             <div id="pdfEditor" class="ed-box">
-                <div class="ed-empty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 17 .8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z"/></svg>
-                    <h2>Mark up a PDF</h2>
-                    <p>Edit the PDF's own text, add text, highlights, lines, arrows and drawings, then download a marked copy, or turn the PDF's text into Word or Markdown. The original file is not changed.</p>
-                    <button type="button" class="action-btn ed-open" data-open="pdf">Open a file</button>
-                    <p class="ed-limit">PDF up to 100 MB (over 12 MB can be slow on iPad) · or drop it here · drafts stay on this device</p>
-                    <p class="help-text ed-help">Text box: select letters and press <b>B</b>, <i>I</i>, <u>U</u>, <s>S</s> or the highlighter (Ctrl+B / I / U, Ctrl+Shift+X). Typing <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜. Hold Shift for straight lines and squares. Zoom with Ctrl + mouse wheel, a pinch, or − / +.</p>
-                </div>
             </div>
+            <div class="ed-prog" id="pdfProg" hidden></div>
             <p class="ed-status" id="pdfStatus" role="status"></p>
         </div>
     </div>
@@ -663,14 +646,6 @@
         <input type="file" id="xlsxFileInput" class="ed-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true">
         <div class="main-content ed-main">
             <div id="xlsxEditor" class="ed-box">
-                <div class="ed-empty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-                    <h2>Edit an Excel file</h2>
-                    <p>Cells, formulas (calculated live), formatting, rows and columns, sort and filter. Download the workbook or one sheet as CSV, TSV, text, JSON or HTML.</p>
-                    <button type="button" class="action-btn ed-open" data-open="xlsx">Open a file</button>
-                    <p class="ed-limit">Excel workbook (.xlsx) · or drop it here · charts, images and pivot tables are not kept</p>
-                    <p class="help-text ed-help">Click a cell and type (F2 or double-click edits it). Drag or Shift+click to select a range; copy and paste work with Excel. Drag the small square to fill a series. The Name Box jumps to an address; sheets are tabs at the bottom.</p>
-                </div>
             </div>
             <p class="ed-status" id="xlsxStatus" role="status"></p>
         </div>
@@ -683,14 +658,6 @@
         <input type="file" id="docxFileInput" class="ed-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabindex="-1" aria-hidden="true">
         <div class="main-content ed-main">
             <div id="docxEditor" class="ed-box">
-                <div class="ed-empty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
-                    <h2>Edit a Word file</h2>
-                    <p>Edit the page as in Word: fonts, colours, lists, styles, text boxes and shapes. Download it as .docx, or export PDF, text, Markdown or HTML.</p>
-                    <button type="button" class="action-btn ed-open" data-open="docx">Open a file</button>
-                    <p class="ed-limit">Word document (.docx) · or drop it here · shown in pages with headers and footers</p>
-                    <p class="help-text ed-help">Enter starts a new paragraph. Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser. Find &amp; export finds and replaces text. Insert draws text boxes, lines, arrows, rectangles and pen strokes.</p>
-                </div>
             </div>
             <p class="ed-status" id="docxStatus" role="status"></p>
         </div>
@@ -777,7 +744,7 @@
     <!-- TOOL 3-5 LOGIC: PDF EDITING (editor module from TUSUFinanceFeedback), EXCEL and WORD EDITING (prototypes) -->
     <script type="module">
         // Shared and small: loaded with the page. Each tool's own code loads the first time the tool is shown (TOOLS below).
-        import { actionMenu, helpPop, noticeBox, toast } from './js/view-tools.js';
+        import { actionMenu, helpPop, noticeBox, toast, openCard, progress } from './js/view-tools.js';
         import { markSaved } from './js/ribbon.js';
         import { viewControls } from './js/themes.js';
         import { jszip } from './js/libs.js';
@@ -862,12 +829,23 @@
             // pdf-lib, which the editor has loaded); scanned pages and pages still damaged are read by OCR (models load
             // the first time, about 4 MB).
             let ocrFixed = 0; const ocrCheck = [];
-            const r = await pdfToBlocks(editor.doc, {
-                PDFLib: window.PDFLib,
-                onPage: (n, all) => status(`Reading the text of page ${n} of ${all}…`),
-                ocr: async (page) => { const { ocrPage } = await import('./js/pdf-ocr.js'); const it = await ocrPage(page, status); ocrFixed += it.fixed || 0; (it.check || []).forEach(([w, s]) => ocrCheck.push(`${w}${s ? ` (${s}?)` : ''} p.${page.pageNumber}`)); return it; },
-                onOcr: (k, all, n) => status(`Reading page ${n} with OCR (${k} of ${all})…`),
-            });
+            // Progress with Cancel (js/view-tools.js progress); in full screen, where the bar is out of sight, the
+            // text also shows as a toast. Cancel stops before the next page.
+            const bar = progress($('pdfProg'), { label: 'Reading the PDF\'s text', onCancel: () => status('Stopped. Nothing was downloaded.') });
+            let at = [0, 0];
+            const say = (t, n = at[0], all = at[1]) => { at = [n, all]; bar.set(n, all, t); const fs = document.querySelector('#pdfEditor .mk-full'); if (fs) toast(fs, t); };
+            const stop = () => { if (bar.signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
+            status('');
+            let r;
+            try {
+                r = await pdfToBlocks(editor.doc, {
+                    PDFLib: window.PDFLib,
+                    onPage: (n, all) => { stop(); say(`Reading the text of page ${n} of ${all}…`, n - 1, all); },
+                    ocr: async (page) => { stop(); const { ocrPage } = await import('./js/pdf-ocr.js'); const it = await ocrPage(page, (t) => say(t)); stop(); ocrFixed += it.fixed || 0; (it.check || []).forEach(([w, s]) => ocrCheck.push(`${w}${s ? ` (${s}?)` : ''} p.${page.pageNumber}`)); return it; },
+                    onOcr: (k, all, n) => { stop(); say(`Reading page ${n} with OCR (${k} of ${all})…`, k - 1, all); },
+                });
+                stop();
+            } finally { bar.done(); }
             const text = blocksToMd(r.blocks);
             const notes = [];
             if (r.repaired.length) notes.push(`Thai on page${r.repaired.length > 1 ? 's' : ''} ${range(r.repaired)} put right from the text the PDF keeps for it (exact, not OCR)`);
@@ -897,7 +875,7 @@
         async function pdfDownload(fmt = 'pdf') {
             if (pdfBusy) return; pdfBusy = true;
             if (fmt !== 'pdf') {
-                try { await pdfText(fmt); } catch (err) { status(`Could not read the text: ${err.message}`); console.error(err); }
+                try { await pdfText(fmt); } catch (err) { if (err?.name === 'AbortError') status('Stopped. Nothing was downloaded.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } }
                 finally { pdfBusy = false; }
                 return;
             }
@@ -929,18 +907,24 @@
             [`${p}-dl`, `${p}-f-dl`].forEach((id) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = more ? () => actionMenu(b, more, dl) : () => dl(); });
         }
 
-        // Before a file is open: the card's Open button, and a file dropped anywhere on the tool opens it.
-        document.querySelectorAll('.ed-open').forEach((b) => { b.onclick = () => $(`${b.dataset.open}FileInput`).click(); });
-        ['pdf', 'xlsx', 'docx'].forEach((k) => {
-            const v = $(`${k}Tool`), inp = $(`${k}FileInput`);
-            const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-            v.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); v.classList.add('ed-drop'); });
-            v.addEventListener('dragleave', (e) => { if (!v.contains(e.relatedTarget)) v.classList.remove('ed-drop'); });
-            v.addEventListener('drop', (e) => {
-                v.classList.remove('ed-drop'); if (!files(e) || !e.dataTransfer.files.length) return;
-                e.preventDefault(); inp.files = e.dataTransfer.files; inp.dispatchEvent(new Event('change'));
-            });
-        });
+        // Before a file is open: the open-a-file card (js/view-tools.js openCard). The file is chosen, dropped anywhere
+        // on the tool, or pasted, and goes to the tool's own file input, so it opens as before.
+        const edIc = (d) => `<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+        const CARDS = {
+            pdf: { icon: edIc('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 17 .8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z"/>'), title: 'Mark up a PDF',
+                text: 'Edit the PDF\'s own text, add text, highlights, lines, arrows and drawings, then download a marked copy, or turn the PDF\'s text into Word or Markdown. The original file is not changed.',
+                accept: ['.pdf', 'application/pdf'], what: 'PDF files', limit: 'PDF up to 100 MB (over 12 MB can be slow on iPad) · drafts stay on this device',
+                help: 'Text box: select letters and press <b>B</b>, <i>I</i>, <u>U</u>, <s>S</s> or the highlighter (Ctrl+B / I / U, Ctrl+Shift+X). Typing <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜. Hold Shift for straight lines and squares. Zoom with Ctrl + mouse wheel, a pinch, or − / +.' },
+            xlsx: { icon: edIc('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>'), title: 'Edit an Excel file',
+                text: 'Cells, formulas (calculated live), formatting, rows and columns, sort and filter. Download the workbook or one sheet as CSV, TSV, text, JSON or HTML.',
+                accept: ['.xlsx'], what: 'Excel workbooks (.xlsx)', limit: 'Excel workbook (.xlsx) · charts, images and pivot tables are not kept',
+                help: 'Click a cell and type (F2 or double-click edits it). Drag or Shift+click to select a range; copy and paste work with Excel. Drag the small square to fill a series. The Name Box jumps to an address; sheets are tabs at the bottom.' },
+            docx: { icon: edIc('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'), title: 'Edit a Word file',
+                text: 'Edit the page as in Word: fonts, colours, lists, styles, text boxes and shapes. Download it as .docx, or export PDF, text, Markdown or HTML.',
+                accept: ['.docx'], what: 'Word documents (.docx)', limit: 'Word document (.docx) · shown in pages with headers and footers',
+                help: 'Enter starts a new paragraph. Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser. Find &amp; export finds and replaces text. Insert draws text boxes, lines, arrows, rectangles and pen strokes.' },
+        };
+        ['pdf', 'xlsx', 'docx'].forEach((k) => openCard($(`${k}Editor`), { ...CARDS[k], zone: $(`${k}Tool`), onFiles: (fs) => feed($(`${k}FileInput`), fs) }));
 
         // Excel and Word drafts: the edited file itself, kept in this browser (IndexedDB: files can be several MB).
         const drafts = {

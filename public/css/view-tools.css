@@ -105,5 +105,57 @@ input[type="color"] { touch-action: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .vt-modal-ic { color: #fbbf24; } }
 :root[data-mode="dark"] .vt-modal-ic { color: #fbbf24; }
 
+/* Open-a-file card (js/view-tools.js openCard): the editors' card (.ed-empty in index.html) with its buttons in a row,
+   and a message when a file of another type is dropped or pasted. */
+.vt-open h3 { margin: 8px auto 6px; font-size: 20px; } /* as .ed-empty h2; gradient title: css/themes.css */
+.cx-stage .vt-open { margin: 48px auto; } /* Chart from Excel: the card sits in the chart's place */
+.vt-open-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0 8px; }
+.vt-open-acts .action-btn { width: auto; margin: 0; padding: 12px 28px; }
+.vt-open-acts .gc-btn { min-height: 44px; padding: 0 20px; }
+.vt-open-msg { margin: 10px 0 0 !important; padding: 8px 12px; border-radius: 10px; background: var(--danger-tint); color: var(--danger) !important; font-size: 14px !important; font-weight: 600; }
+.vt-open-msg[hidden] { display: none; }
+
+/* Progress (js/view-tools.js progress): text and Cancel above a bar; a moving bar when the amount is unknown. */
+.vt-prog { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.vt-prog-top { display: flex; align-items: center; gap: 12px; }
+.vt-prog-t { flex: 1; min-width: 0; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vt-prog-x { min-height: 40px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.vt-prog-x:hover { background: var(--tint); }
+.vt-prog-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vt-prog-bar { position: relative; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.vt-prog-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--primary-fill); transition: width .2s ease-out; }
+.vt-prog-bar.vt-busy i { width: 30%; animation: vt-busy 1.2s ease-in-out infinite; }
+@keyframes vt-busy { from { left: -30%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .vt-prog-bar.vt-busy i { animation: none; left: 0; width: 100%; opacity: .5; } .vt-prog-bar i { transition: none; } }
+
+/* Findings (js/view-tools.js findingsPanel): count, filter by kind and text, grouped by place; a click jumps there. */
+.vt-find { display: grid; gap: 8px; min-width: 0; }
+.vt-find-top { display: flex; align-items: baseline; gap: 10px; }
+.vt-find-top h3 { margin: 0; font-size: 16px; }
+.vt-find-n { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vt-find-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vt-find-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.vt-find-kinds:empty { display: none; }
+.vt-find-kinds button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.vt-find-kinds button span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vt-find-kinds button[aria-pressed="true"] { border-color: transparent; background: var(--primary-fill); color: var(--on-primary); }
+.vt-find-kinds button[aria-pressed="true"] span { color: inherit; }
+.vt-find-kinds button:focus-visible, .vt-find-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vt-find-q { flex: 1; min-width: 10em; min-height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.vt-find-note { margin: 0; font-size: 13px; color: var(--ink-2); }
+.vt-find-note[hidden] { display: none; }
+.vt-find-g h4 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.vt-find-g ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.vt-find-i { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.vt-find-i:hover { background: var(--tint); }
+.vt-find-i[aria-current="true"] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.vt-find-i b { display: block; font-weight: 500; }
+.vt-find-i small { display: block; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.vt-find-dot { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--accent); }
+.vt-k-error .vt-find-dot { background: var(--danger); }
+.vt-k-warn .vt-find-dot { background: #c25b00; }
+:root[data-mode="dark"] .vt-k-warn .vt-find-dot { background: #f59e0b; }
+.vt-find-empty { margin: 4px 0; font-size: 14px; color: var(--ink-2); }
+
 /* Delete stands apart from Undo and Redo, so a quick tap on Undo does not land on it. */
 .vt-acts [id$="-del"] { margin-left: 10px; margin-right: 10px; }

@@ -5,7 +5,7 @@
 import { xlsx, plotly } from './libs.js';
 import { gradientize } from './gradient.js';
 import { forEditing } from './chart-svg.js';
-import { actionMenu } from './view-tools.js';
+import { actionMenu, openCard } from './view-tools.js';
 import { pairHex } from './hex-color.js';
 import { currentTheme, CHART_FONTS, fontStack } from './themes.js';
 
@@ -144,9 +144,8 @@ export function openChart(root) {
         populateDropdowns(); buildFilters(); updateChart();
         return true;
     }
-    async function handleFileUpload(event) {
-        const file = event.target.files[0];
-        if (!file) return;
+    function handleFileUpload(event) { const file = event.target.files[0]; event.target.value = ''; if (file) openFile(file); }
+    async function openFile(file) {
         chartStatus(`Opening ${file.name}…`);
         let XLSX, buf;
         try { XLSX = await xlsx(); } catch (err) { chartStatus(err.message, true); return; }
@@ -161,13 +160,20 @@ export function openChart(root) {
             chartStatus(`${file.name} is not an Excel or CSV file this tool can read. Open an .xlsx, .xls or .csv file.`, true);
         }
     }
-    // First screen: open a file, or load an example budget to see how it works.
-    $('chartOpen').addEventListener('click', () => fileInput.click());
-    $('chartExample').addEventListener('click', () => {
+    // First screen (js/view-tools.js openCard): open, drop or paste a file, or load an example budget to see how it works.
+    const example = () => {
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const budget = [120, 120, 135, 135, 140, 150, 150, 155, 160, 160, 170, 180];
         const actual = [112, 126, 129, 141, 138, 152, 147, 161, 158, 166, 171, 175];
         loadRows(months.map((m, i) => ({ Month: m, 'Budget (฿)': budget[i] * 1000, 'Actual (฿)': actual[i] * 1000, Quarter: `Q${Math.floor(i / 3) + 1}` })), 'Example: monthly budget and actual');
+    };
+    openCard($('chartEmpty'), {
+        icon: '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg>',
+        heading: 'h3', title: 'Make a chart from an Excel sheet',
+        text: 'Pick a sheet with column names in the first row, such as months and amounts. The chart takes the team colours, and the SVG pastes sharp into Word, PowerPoint and Canva.',
+        accept: ['.xlsx', '.xls', '.csv'], what: 'Excel or CSV files (.xlsx, .xls, .csv)', buttonId: 'chartOpen',
+        more: [{ id: 'chartExample', label: 'Try an example', run: example }],
+        limit: '.xlsx, .xls or .csv · the file stays on this device', zone: root, onFiles: (fs) => openFile(fs[0]),
     });
 
     function populateDropdowns() {

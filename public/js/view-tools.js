@@ -240,6 +240,129 @@ export function actionMenu(btn, items, onPick, { focus = null } = {}) {
   m.onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; close(); onPick(b.dataset.v); };
 }
 
+const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || '');
+
+/**
+ * The open-a-file card shown before a file is open: icon, title, one sentence on what goes in and comes out, the
+ * Open button (plus `more` buttons such as Try an example), the limits, and tips. A file can also be dropped on
+ * `zone` (the tool's view) or pasted (Ctrl/⌘+V) while the tool is shown. A file of another type gets a message in the
+ * card saying what this tool opens.
+ * opts: { icon, title, text, accept: ['.pdf'], what: 'PDF files', multiple, button: 'Open a file', buttonId, more: [{ id,
+ * label, run }], limit, help, zone, heading: 'h2', onFiles(files) }. Returns { el, say(text) }.
+ */
+export function openCard(host, opts) {
+  const { icon = '', title, text, accept = [], what = 'files', multiple = false, button = 'Open a file', buttonId = '', more = [], limit = '', help = '', zone = null, heading = 'h2', onFiles } = opts;
+  const el = document.createElement('div'); el.className = 'ed-empty vt-open';
+  const pasteKey = isMac() ? '⌘V' : 'Ctrl+V';
+  el.innerHTML = `${icon}<${heading}>${escH(title)}</${heading}><p>${text}</p>
+    <div class="vt-open-acts"><button type="button" class="action-btn"${buttonId ? ` id="${buttonId}"` : ''}>${escH(button)}</button>${more.map((m) => `<button type="button" class="gc-btn"${m.id ? ` id="${m.id}"` : ''}>${escH(m.label)}</button>`).join('')}</div>
+    <p class="ed-limit">${limit ? `${limit} · ` : ''}or drop ${multiple ? 'them' : 'it'} here, or paste with ${pasteKey}</p>
+    <p class="vt-open-msg" role="status" hidden></p>
+    ${help ? `<p class="help-text ed-help">${help}</p>` : ''}`;
+  host.replaceChildren(el);
+  const msg = el.querySelector('.vt-open-msg');
+  const say = (t) => { msg.textContent = t; msg.hidden = !t; };
+  const input = document.createElement('input'); input.type = 'file'; input.multiple = multiple; input.hidden = true; if (accept.length) input.accept = accept.join(',');
+  el.append(input);
+  const ok = (f) => !accept.length || accept.some((a) => (a.startsWith('.') ? f.name.toLowerCase().endsWith(a) : f.type === a));
+  const take = (list) => {
+    const files = [...list]; if (!files.length) return;
+    const good = files.filter(ok); const bad = files.filter((f) => !ok(f));
+    if (!good.length) { say(`${bad[0].name} is not one of the ${what} this tool opens. Choose ${multiple ? 'files' : 'a file'} of that type, or open it in another tool from Start.`); return; }
+    say(bad.length ? `${bad.length} file${bad.length > 1 ? 's were' : ' was'} left out: this tool opens ${what}.` : '');
+    onFiles(multiple ? good : [good[0]]);
+  };
+  el.querySelector('.vt-open-acts .action-btn').onclick = () => input.click();
+  input.onchange = () => { const fs = [...input.files]; input.value = ''; take(fs); };
+  more.forEach((m, i) => { el.querySelectorAll('.vt-open-acts .gc-btn')[i].onclick = m.run; });
+  if (zone && !zone.dataset.vtDrop) {
+    zone.dataset.vtDrop = '1'; // once per view: the card is drawn again when a file closes
+    const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    zone.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); zone.classList.add('ed-drop'); });
+    zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('ed-drop'); });
+    zone.addEventListener('drop', (e) => { zone.classList.remove('ed-drop'); if (!files(e) || !e.dataTransfer.files.length) return; e.preventDefault(); zone.vtTake?.(e.dataTransfer.files); });
+    // Paste a file (copied in Finder or Explorer) while this tool is shown and nothing editable has the focus.
+    document.addEventListener('paste', (e) => {
+      if (!zone.offsetParent || !e.clipboardData?.files.length) return;
+      const t = e.target; if (t.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
+      e.preventDefault(); zone.vtTake?.(e.clipboardData.files);
+    });
+  }
+  if (zone) zone.vtTake = take; // the latest card's rules (a tool may draw its card again)
+  return { el, say };
+}
+
+/**
+ * A progress bar with text and Cancel, for slow work (reading pages, OCR). Shown in `host` until done or failed.
+ * Returns { signal, set(done, total, text), done(text?), fail(text?) }; Cancel aborts `signal` and calls onCancel().
+ * total 0 shows a moving bar (amount unknown).
+ */
+export function progress(host, { label = 'Working', onCancel = () => {} } = {}) {
+  const ctl = new AbortController();
+  const el = document.createElement('div'); el.className = 'vt-prog';
+  el.innerHTML = `<div class="vt-prog-top"><span class="vt-prog-t" role="status" aria-live="polite">${escH(label)}…</span><button type="button" class="vt-prog-x">Cancel</button></div>
+    <div class="vt-prog-bar" role="progressbar" aria-label="${escH(label)}" aria-valuemin="0" aria-valuemax="100"><i></i></div>`;
+  host.replaceChildren(el); host.hidden = false;
+  const t = el.querySelector('.vt-prog-t'); const bar = el.querySelector('.vt-prog-bar'); const fill = bar.firstElementChild;
+  const end = () => { el.remove(); if (!host.children.length) host.hidden = true; };
+  el.querySelector('.vt-prog-x').onclick = () => { ctl.abort(); end(); onCancel(); };
+  const set = (n, total, text) => {
+    if (text) t.textContent = text;
+    if (total > 0) { const pct = Math.max(0, Math.min(100, Math.round((n / total) * 100))); bar.classList.remove('vt-busy'); fill.style.width = `${pct}%`; bar.setAttribute('aria-valuenow', String(pct)); }
+    else { bar.classList.add('vt-busy'); bar.removeAttribute('aria-valuenow'); }
+  };
+  set(0, 0);
+  return { signal: ctl.signal, set, done: end, fail: end };
+}
+
+/**
+ * A list of findings (number checks, search hits, changes) with a count, a filter by kind and by text, grouped by
+ * place, and a click (or Enter) on a finding calls onPick(item). items: [{ kind: 'error'|'warn'|'info', group, text,
+ * detail, ...anything onPick needs }]. Returns { set(items, note?), clear() }.
+ */
+const KINDS = { error: 'Errors', warn: 'To check', info: 'Notes' };
+export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found.', onPick = () => {} } = {}) {
+  const el = document.createElement('section'); el.className = 'vt-find';
+  const hid = `vt-fh-${Math.random().toString(36).slice(2, 8)}`;
+  el.setAttribute('aria-labelledby', hid);
+  el.innerHTML = `<div class="vt-find-top"><h3 id="${hid}">${escH(title)}</h3><span class="vt-find-n" aria-live="polite"></span></div>
+    <div class="vt-find-tools"><div class="vt-find-kinds" role="group" aria-label="Show"></div><input type="search" class="vt-find-q" placeholder="Filter" aria-label="Filter the findings"></div>
+    <p class="vt-find-note" hidden></p><div class="vt-find-list"></div>`;
+  host.replaceChildren(el);
+  const list = el.querySelector('.vt-find-list'); const kindsEl = el.querySelector('.vt-find-kinds'); const q = el.querySelector('.vt-find-q');
+  let items = []; let kind = 'all';
+  const draw = () => {
+    const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = items.filter((it) => (kind === 'all' || it.kind === kind) && words.every((w) => `${it.group} ${it.text} ${it.detail || ''}`.toLowerCase().includes(w)));
+    el.querySelector('.vt-find-n').textContent = items.length ? `${shown.length === items.length ? items.length : `${shown.length} of ${items.length}`} ${items.length === 1 ? 'finding' : 'findings'}` : '';
+    if (!items.length) { list.innerHTML = `<p class="vt-find-empty">${escH(empty)}</p>`; return; }
+    if (!shown.length) { list.innerHTML = '<p class="vt-find-empty">No findings match. Clear the filter to see them all.</p>'; return; }
+    const groups = new Map(); shown.forEach((it) => { if (!groups.has(it.group)) groups.set(it.group, []); groups.get(it.group).push(it); });
+    list.innerHTML = [...groups].map(([g, its]) => `<div class="vt-find-g"><h4>${escH(g)}</h4><ul>${its.map((it) => `<li><button type="button" class="vt-find-i vt-k-${it.kind}" data-i="${items.indexOf(it)}"><span class="vt-find-dot" aria-hidden="true"></span><span><b>${escH(it.text)}</b>${it.detail ? `<small>${escH(it.detail)}</small>` : ''}</span><span class="vt-sr">${KINDS[it.kind] || ''}</span></button></li>`).join('')}</ul></div>`).join('');
+  };
+  const drawKinds = () => {
+    const have = ['all', ...Object.keys(KINDS).filter((k) => items.some((it) => it.kind === k))];
+    if (!have.includes(kind)) kind = 'all';
+    kindsEl.innerHTML = have.length > 2 ? have.map((k) => `<button type="button" aria-pressed="${k === kind}" data-k="${k}">${k === 'all' ? 'All' : KINDS[k]} <span>${k === 'all' ? items.length : items.filter((it) => it.kind === k).length}</span></button>`).join('') : '';
+  };
+  kindsEl.onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; drawKinds(); draw(); };
+  q.oninput = draw;
+  list.onclick = (e) => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    b.focus(); // Safari does not focus a clicked button; the arrow keys then move on from here
+    list.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); onPick(items[+b.dataset.i]);
+  };
+  list.onkeydown = (e) => { // up and down move between findings
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...list.querySelectorAll('.vt-find-i')]; const i = all.indexOf(document.activeElement); if (i < 0) return;
+    e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+  };
+  const set = (next, note = '') => { items = next || []; const n = el.querySelector('.vt-find-note'); n.textContent = note; n.hidden = !note; drawKinds(); draw(); };
+  set([]);
+  return { set, clear: () => set([]) };
+}
+
 // Alert window (from TUSUFinanceFeedback public/js/ui.js dialog): a title, a message, buttons; the page behind is
 // dimmed. Resolves the value of the button pressed (Esc or a click outside gives `none`). html is already escaped.
 // buttons: [{ v, label, primary }]; the last one gets the focus.
