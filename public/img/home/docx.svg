@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 86" width="70" height="86"><rect x=".5" y=".5" width="69" height="85" fill="#fff" stroke="#d5e3e9"/><rect x="8" y="10" width="36" height="5" fill="#1b4965"/><g fill="#cbd5e1"><rect x="8" y="22" width="54" height="3"/><rect x="8" y="29" width="54" height="3"/><rect x="8" y="36" width="40" height="3"/><rect x="8" y="50" width="54" height="3"/><rect x="8" y="57" width="48" height="3"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" width="500" height="200">
+  <rect x="165" y="13" width="170" height="174" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
+  <path d="M184 38H273" fill="none" style="stroke:var(--s1,#006371)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M184 57H316M184 71H313M184 85H270M184 105H314M184 119H283"
+        fill="none" stroke="#1b4965" stroke-opacity=".58" stroke-width="4" stroke-linecap="round"/>
+  <rect x="183" y="136" width="134" height="33" rx="5" style="fill:var(--s3,#5f9aa3)" fill-opacity=".21"/>
+  <path d="M188 136H312A5 5 0 0 1 317 141V150H183V141A5 5 0 0 1 188 136Z"
+        style="fill:var(--s2,#2babc2)"/>
+  <rect x="183" y="136" width="134" height="33" rx="5" fill="none" style="stroke:var(--s3,#5f9aa3)" stroke-width="3"/>
+  <path d="M255 151V168" fill="none" style="stroke:var(--s3,#5f9aa3)" stroke-width="3"/>
+</svg>
