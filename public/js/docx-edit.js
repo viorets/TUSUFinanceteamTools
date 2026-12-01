@@ -11,8 +11,8 @@ import { cssZoom, floatBar, fullScreen, pageNav, viewBar } from './view-tools.js
 import { fileTab, ribbon, RI, setPressed } from './ribbon.js';
 import { pairHex } from './hex-color.js';
 import { arrowize, exec } from './rich-text.js';
+import { jszip } from './libs.js';
 
-const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -21,11 +21,7 @@ const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 const THAI = /[฀-๿]/;
 const HIGHLIGHT = { darkYellow: '#808000', lightGray: '#d3d3d3', darkGray: '#a9a9a9' }; // the rest are CSS colour names
 
-const loadJSZip = () => window.JSZip ? Promise.resolve(window.JSZip) : new Promise((res, rej) => {
-  const s = document.createElement('script'); s.src = JSZIP; s.crossOrigin = 'anonymous';
-  s.onload = () => res(window.JSZip); s.onerror = () => rej(new Error('Could not load the Word tools. Try again.'));
-  document.head.append(s);
-});
+const loadJSZip = jszip;
 
 const parse = (s) => new DOMParser().parseFromString(s, 'application/xml');
 const kids = (el, name) => el ? [...el.children].filter((c) => c.namespaceURI === W && c.localName === name) : [];

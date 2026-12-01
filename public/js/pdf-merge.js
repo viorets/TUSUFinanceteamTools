@@ -6,7 +6,8 @@
 // Keyboard: arrows move between pages, Space chooses, R turns, Delete removes, Ctrl/⌘ + arrows move the chosen
 // pages, Ctrl/⌘ + A chooses all, Ctrl/⌘ + Z undoes. Pages can also be dragged. The bars stay in view while scrolling.
 import { loadLibs } from './pdf-markup.js';
-import { noticeBox } from './view-tools.js';
+import { noticeBox, BI } from './view-tools.js';
+export { BI }; // the icons now live in view-tools.js
 
 const WARN_BYTES = 12 * 1024 * 1024; // above this in all, iPad Safari may run short of memory
 const CAP_BYTES = 100 * 1024 * 1024;
@@ -15,15 +16,6 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const size = (n) => (n < 102400 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const isLocked = (bytes) => /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes));
 
-// Line icons for the batch tools (24px grid, 2px stroke, as the site's other icons).
-const svg = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-export const BI = {
-  up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>'), down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
-  left: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'), right: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
-  turn: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'), remove: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
-  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
-  add: svg('<path d="M12 5v14M5 12h14"/>'), merge: '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg>',
-};
 
 // "1-3, 5, 8-" -> page indexes (0-based) of a file with n pages; empty means every page; null when it cannot be read.
 export function parseRange(text, n) {

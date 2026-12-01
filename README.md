@@ -132,13 +132,15 @@ Everything runs in the browser and needs the internet for its libraries. Drafts,
 ## Project structure
 
 ```
-public/index.html                   # the app page: side navigation, Excel tools (inline) and the PDF, Gantt, Excel and Word tabs
+public/index.html                   # the app page: side navigation, each tool's markup, the PDF/Excel/Word file handling, and TOOLS (the registry that loads each tool when it is first shown)
+public/js/libs.js                   # loads SheetJS, Plotly and JSZip once, when a tool first needs them
+public/js/chart.js                  # Chart from Excel (Plotly; SVG download)
 public/js/pdf-markup.js             # PDF editor module
 public/css/markup.css               # PDF editor styles
 public/js/gantt.js                  # Gantt Chart Creator (layout → SVG and PNG)
 public/css/gantt.css                # Gantt Chart Creator styles
 public/css/batch.css                # Merge PDFs and Rename files styles
-public/js/view-tools.js             # zoom, full screen and icon buttons shared by the PDF, Excel and Word editors
+public/js/view-tools.js             # zoom, full screen, menus, notices and icons (ICON, BI) shared by the tools
 public/css/view-tools.css           # their styles, and the HEX field
 public/js/hex-color.js              # HEX entry beside every colour picker
 public/js/word-table.js             # Excel to Word table with Word table styles
@@ -169,6 +171,8 @@ public/apple-touch-icon.png         # home-screen icon for iPad / iPhone
 firebase.json                       # Firebase Hosting config
 .firebaserc                         # Firebase project: tusu-finance-team-tools
 ```
+
+**Loading:** a visit downloads the page, its styles, the small shared modules (`themes.js`, `view-tools.js`, `ribbon.js`, `libs.js`) and the code of the open tool only. Other tools load the first time they are opened, and the large libraries the first time they are used: Plotly when a chart is first drawn, SheetJS when an Excel or CSV file is first opened. On a cold visit to the chart page this is about 0.4 MB instead of 2.3 MB.
 
 Libraries are loaded from CDNs: [SheetJS](https://sheetjs.com/) reads the Excel files, [Plotly](https://plotly.com/javascript/) draws the charts, [pdf.js](https://mozilla.github.io/pdf.js/) and [pdf-lib](https://pdf-lib.js.org/) show and write PDFs, [ExcelJS](https://github.com/exceljs/exceljs) and [JSZip](https://stuk.github.io/jszip/) edit Excel and Word files, and [HyperFormula](https://hyperformula.handsontable.com/) calculates Excel formulas (used under its GPL-3.0 licence). Fonts: LINE Seed Sans TH, plus Noto Sans Thai and Sarabun from Google Fonts. Product notes for design work: `PRODUCT.md`. The shared look (colours, type, glass, the Tools bar) is written up as the Claude Code skill **TUSU-Finance-Web-CI** in the private repo [viorets/tusu-finance-web-ci](https://github.com/viorets/tusu-finance-web-ci); keep it in step when `public/css/themes.css` changes.
 

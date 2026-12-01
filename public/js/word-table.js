@@ -7,9 +7,9 @@
 // same formatting on the clipboard as HTML for pasting into Word. Settings are kept in this browser.
 import { pairHex } from './hex-color.js';
 import { currentTheme } from './themes.js';
+import { xlsx, jszip } from './libs.js';
 
 const STORE = 'word-table-v1';
-const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 const MAX_COLS = 63; // Word's limit for one table
 const FONTS = ['TH Sarabun New', 'Calibri', 'Aptos', 'Arial', 'Tahoma', 'Cordia New', 'Times New Roman'];
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -107,10 +107,7 @@ export function tableHtml(rows, o, { mini = false, split = false } = {}) {
 }
 
 // ---------- .docx ----------
-const loadZip = () => window.JSZip ? Promise.resolve(window.JSZip) : new Promise((res, rej) => {
-  const sc = document.createElement('script'); sc.src = JSZIP; sc.crossOrigin = 'anonymous';
-  sc.onload = () => res(window.JSZip); sc.onerror = () => rej(new Error('Could not load the Word file writer. Check the internet connection.')); document.head.append(sc);
-});
+const loadZip = jszip;
 const xe = (s) => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // A CSS border ("0.5pt solid #aabbcc") as a Word border (sz in eighths of a point).
 function wBorder(side, css) {
@@ -248,7 +245,7 @@ export function openWordTable(root, { download }) {
   $('#wordFileInput').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      wb = (await xlsx()).read(await f.arrayBuffer(), { type: 'array' });
       $('#sheetSelector').innerHTML = wb.SheetNames.map((n) => `<option>${esc(n)}</option>`).join('');
       loadSheet(); status(`${f.name}: ${rows.length} rows`);
     } catch { status('Could not read this file. Use an .xlsx, .xls or .csv file.'); }

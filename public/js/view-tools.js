@@ -19,6 +19,14 @@ export const ICON = {
   prev: svg('<path d="m15 18-6-6 6-6"/>'), next: svg('<path d="m9 18 6-6-6-6"/>'),
   hl: svg('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'),
 };
+// Line icons for the batch tools (Merge PDFs, Rename files). Kept here so Rename does not load the PDF editor.
+export const BI = {
+  up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>'), down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  left: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'), right: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  turn: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'), remove: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  add: svg('<path d="M12 5v14M5 12h14"/>'), merge: '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg>',
+};
 export const ZOOM_MIN = 0.5; export const ZOOM_MAX = 4;
 export const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
 export const iconBtn = (id, label, face) => `<button type="button" id="${id}" class="vt-ic" title="${label}" aria-label="${label}">${face}</button>`;

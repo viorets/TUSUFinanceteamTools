@@ -7,6 +7,7 @@ import { pairHex } from './hex-color.js';
 import { gradientDef, tint } from './gradient.js';
 import { ICON } from './view-tools.js';
 import { CHART_FONTS, currentTheme, fontStack } from './themes.js';
+import { xlsx } from './libs.js';
 
 const FONT = 'LINE Seed Sans TH';
 const FAMILY = `'${FONT}', 'Noto Sans Thai', 'Sarabun', sans-serif`;
@@ -472,7 +473,7 @@ export function openGantt(root, { download }) {
   $('#gcFile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
-      const wb = window.XLSX.read(await f.arrayBuffer(), { cellDates: true });
+      const wb = (await xlsx()).read(await f.arrayBuffer(), { cellDates: true });
       let tasks = [];
       for (const n of wb.SheetNames) { try { tasks = tasksFromSheet(wb.Sheets[n]); } catch (err) { if (n === wb.SheetNames.at(-1)) throw err; } if (tasks.length) break; }
       if (!tasks.length) throw new Error('No task rows with a start date were found in this file.');
