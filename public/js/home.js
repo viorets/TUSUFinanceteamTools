@@ -67,7 +67,8 @@ function localDrafts() {
   try {
     const md = JSON.parse(localStorage.getItem('md-drafts-v1') || '{}');
     Object.entries(md).forEach(([name, d]) => out.push({ kind: 'md', name, at: d?.at || 0 }));
-    for (let i = 0; i < localStorage.length; i++) { const m = /^markup-draft:(.+):\d+$/.exec(localStorage.key(i)); if (m) out.push({ kind: 'pdf', name: m[1], at: 0 }); }
+    let times = {}; try { times = JSON.parse(localStorage.getItem('markup-draft-times') || '{}'); } catch { /* no dates */ }
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); const m = /^markup-draft:(.+):\d+$/.exec(k); if (m) out.push({ kind: 'pdf', name: m[1], at: +times[k] || 0 }); }
   } catch { /* storage off */ }
   return out;
 }
@@ -89,7 +90,7 @@ export function openHome(root, { open, openFiles, continueDraft }) {
       <div><h2 class="hm-title">What do you want to make?</h2><p class="hm-lead">Pick the result. Files stay on this device.</p></div>
       <label class="hm-drop" tabindex="0"><input type="file" id="hmFile" multiple accept=".pdf,.xlsx,.xls,.csv,.docx,.md,.markdown,.txt" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        <span>Drop a file here, or choose one<span class="hm-more"> (PDF, Excel, Word, Markdown) to open it in the right tool</span></span></label>
+        <span class="hm-dl"><b>Drop a file here, or choose one</b><small>PDF, Excel, Word or Markdown opens in the right tool</small></span></label>
     </div>
     ${ROWS.map(([title, cards], r) => `<h3 class="hm-h">${title}</h3><div class="hm-row hm-r${cards.length}${r === ROWS.length - 1 ? ' hm-last' : ''}">
       ${cards.map(([pic, tool, name, note]) => `<a class="hm-card" href="#${tool.replace(/Tool$/, '')}" data-tool="${tool}"><span class="hm-pv" data-pic="${pic}"></span><b>${name}</b><span class="hm-note">${note}</span></a>`).join('')}
@@ -113,7 +114,7 @@ export function openHome(root, { open, openFiles, continueDraft }) {
   root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove('hm-dragging'); });
   root.addEventListener('drop', (e) => { root.classList.remove('hm-dragging'); if (!hasFiles(e) || !e.dataTransfer.files.length) return; e.preventDefault(); openFiles([...e.dataTransfer.files]); });
 
-  // Recent drafts: newest first (PDF drafts keep no date and come last); five at most.
+  // Recent drafts: newest first (PDF drafts saved before 1 Dec 2026 have no date and come last); five at most.
   const list = root.querySelector('#hmDrafts');
   async function refresh() {
     const all = [...await officeDrafts().catch(() => []), ...localDrafts()].sort((a, b) => b.at - a.at).slice(0, 5);

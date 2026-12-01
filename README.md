@@ -17,6 +17,7 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 - **Recent drafts** lists drafts saved on this device by PDF markup and the Word, Excel and Markdown editors. **Continue** opens a Word, Excel or Markdown draft directly; for a PDF draft it asks for the same PDF again (a PDF draft keeps the marks, not the file).
 - **Find a tool** (above the tool list, or Ctrl/⌘+K from anywhere) finds tools and a few actions by name, file type or job, in English or Thai: "merge", "pdf", "รวม", "chart example", "dark". In the Markdown editor's text, Ctrl/⌘+K still inserts a link.
 - The card pictures are files in `public/img/home/`, listed in `pictures.json`. To replace them, follow `handoff/codex-home-pictures.md`.
+- **Appearance** at the top of the Tools bar opens light or dark, Chart colours and "Use for the whole site". It stays folded, showing the colours in use, so every tool fits in the bar on a laptop and an iPad.
 
 ### Chart from Excel
 - Open an `.xlsx`, `.xls` or `.csv` file (first sheet; the first row holds the column names), or **Try an example** (a monthly budget and actual)

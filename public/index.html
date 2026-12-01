@@ -457,8 +457,12 @@
     <div class="scrim" id="scrim"></div>
     <nav class="side" id="side" aria-label="Tools">
         <div class="brand"><img class="brand-icon" src="favicon.png?v=2" alt="" width="34" height="34"><h1>TUSU: Finance team <span>Data Tools</span></h1></div>
+        <!-- Appearance and chart colours, folded into one row so every tool fits in the bar (antislop audit 002 #2).
+             The summary shows the chart colours in use. -->
+        <details class="look" id="lookPick">
+            <summary class="look-sum"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg><span class="look-label">Appearance</span><span class="look-now" id="lookNow" aria-hidden="true"></span><svg class="look-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="theme-pick">
-            <fieldset class="mode-pick" id="modePick"><legend>Appearance</legend>
+            <fieldset class="mode-pick" id="modePick"><legend>Light or dark</legend>
                 <label title="Light"><input type="radio" name="mode" value="light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span></label>
                 <label title="Dark"><input type="radio" name="mode" value="dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span>Dark</span></label>
                 <label title="Follow this device"><input type="radio" name="mode" value="auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Device</span></label>
@@ -470,6 +474,7 @@
             </details>
             <label class="whole-site" title="The chart colours also colour the site: page, panels, text and buttons. The two TUSU themes keep the site's own colours."><input type="checkbox" id="wholeSite"> Use for the whole site</label>
         </div>
+        </details>
 
         <!-- Find a tool or an action (js/palette.js); also Ctrl/⌘+K from anywhere. -->
         <button type="button" class="find-btn" id="findBtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find a tool<span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span></button>
@@ -778,6 +783,9 @@
         import { jszip } from './js/libs.js';
         import { openPalette } from './js/palette.js'; // small; loaded with the page so Ctrl/⌘+K opens at once and no typed letter is lost
         viewControls(document.getElementById('modePick'), document.getElementById('chartPick'), document.getElementById('wholeSite'));
+        // The folded "Appearance and colours" row shows the chart colours in use (a copy of the picker's own strip).
+        const lookNow = () => { const n = document.querySelector('#chartPick .chart-now'); if (n) document.getElementById('lookNow').innerHTML = n.innerHTML; };
+        lookNow(); addEventListener('site-theme', () => requestAnimationFrame(lookNow));
         // The PDF editor's parts, set when it starts (TOOLS.pdfTool).
         let openPdfEditor, MAX_BYTES, WARN_BYTES, pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts, siteFont, SITE_FONTS;
 
@@ -836,7 +844,10 @@
         }
 
         function pdfDraft() {
-            try { localStorage.setItem(draftKey, JSON.stringify(editor.marks())); editor.clean(); status(`Draft saved on this device (${editor.marks().length} marks)`); return true; }
+            try {
+                localStorage.setItem(draftKey, JSON.stringify(editor.marks())); editor.clean();
+                // When it was saved, for the start page's Recent drafts (the marks themselves carry no date).
+                try { const t = JSON.parse(localStorage.getItem('markup-draft-times') || '{}'); t[draftKey] = Date.now(); localStorage.setItem('markup-draft-times', JSON.stringify(t)); } catch { /* the draft is saved; only its date is not */ } status(`Draft saved on this device (${editor.marks().length} marks)`); return true; }
             catch (err) { status(`Could not save the draft: ${err.message}`); return false; }
         }
 

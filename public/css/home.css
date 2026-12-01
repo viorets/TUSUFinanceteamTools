@@ -15,6 +15,8 @@
 .hm-drop:hover, .hm-drop:focus-visible, .hm-dragging .hm-drop { border-color: var(--accent); background: var(--tint); color: var(--ink); }
 .hm-drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hm-drop svg { flex: none; color: var(--primary-text); }
+.hm-dl b { display: block; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.hm-dl small { display: block; font-size: 12.5px; color: var(--ink-2); }
 .hm-h { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .hm-row { display: grid; gap: 16px; margin-bottom: 22px; }
 .hm-r3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -44,7 +46,7 @@
 .hm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .hm-muted { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); }
 /* iPad landscape and laptop: smaller pictures so the page fits; the drop strip keeps its short label. */
-@media (max-width: 1300px) { .hm-title { font-size: 30px; } .hm-pv { height: 80px; } .hm-r4 { gap: 12px; } .hm-note { font-size: 12.5px; } .hm-more { display: none; } }
+@media (max-width: 1300px) { .hm-title { font-size: 30px; } .hm-pv { height: 80px; } .hm-r4 { gap: 12px; } .hm-note { font-size: 12.5px; } }
 /* Short laptop screens (1366×768): smaller pictures and gaps, so the page still fits without scrolling. */
 @media (max-height: 800px) and (min-width: 1101px) { .hm-pv { height: 70px; } .hm-row { margin-bottom: 16px; } .hm-top { margin-bottom: 14px; } .hm-h { margin-bottom: 8px; } }
 /* iPad portrait: four cards become two; drafts take the whole last row. */
@@ -55,6 +57,24 @@
   .hm-r3, .hm-r4, .hm-last { grid-template-columns: minmax(0, 1fr); } .hm-pv { height: 72px; }
   .hm-d { grid-template-columns: minmax(0, 1fr) auto; } .hm-dw { grid-column: 1; grid-row: 2; margin-top: -10px; padding-bottom: 6px; }
 }
+
+/* ---------- Appearance and colours (Tools bar), folded ---------- */
+.look { margin: 0; }
+.look-sum { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--ink); font-size: 15px; font-weight: 500;
+  cursor: pointer; list-style: none; transition: background-color .18s ease-out; }
+.look-sum::-webkit-details-marker { display: none; }
+.look-sum:hover { background: var(--tint); }
+.look-sum:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.look-sum svg { flex: none; }
+.look-label { flex: 1; min-width: 0; }
+.look-now { display: flex; width: 44px; flex: none; }
+.look-now .strip { height: 12px; }
+.look-chev { color: var(--ink-2); transition: transform .18s ease-out; }
+.look[open] .look-chev { transform: rotate(180deg); }
+.look[open] .look-now { display: none; }
+.look .theme-pick { padding: 8px 6px 4px; }
+/* Chart colour options: 44px touch targets (antislop audit 002 #1). */
+.chart-opt { min-height: 44px; box-sizing: border-box; align-items: center; }
 
 /* ---------- Find a tool (Tools bar) ---------- */
 /* The bar gained Find a tool and Start: tighter gaps keep every tool in view at 1440×900 (targets stay 44px). */

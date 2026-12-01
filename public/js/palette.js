@@ -24,7 +24,7 @@ export function openPalette(items, opener = document.activeElement) {
       <input type="text" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" placeholder="Find a tool or an action" autocomplete="off" spellcheck="false" enterkeyhint="go">
       <kbd>Esc</kbd></div>
     <div id="palList" role="listbox" aria-label="Results"></div>
-    <p class="pal-foot">${mac ? '⌘' : 'Ctrl'}+K opens this from any tool</p>
+    <p class="pal-foot">${mac ? '⌘' : 'Ctrl'}+K opens this. In the Markdown editor's text, ${mac ? '⌘' : 'Ctrl'}+K adds a link; use Find a tool there.</p>
   </div>`;
   document.body.append(box);
   const input = box.querySelector('input'); const list = box.querySelector('#palList');
