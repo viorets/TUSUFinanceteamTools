@@ -115,6 +115,11 @@ input[type="color"] { touch-action: none; }
 .vt-open-msg { margin: 10px 0 0 !important; padding: 8px 12px; border-radius: 10px; background: var(--danger-tint); color: var(--danger) !important; font-size: 14px !important; font-weight: 600; }
 .vt-open-msg[hidden] { display: none; }
 
+.vt-open p { text-wrap: pretty; }
+/* Progress inside an editor box (PDF markup): floats at the foot of the box, over the desk, also in full screen. */
+.vt-prog-float { position: absolute; left: 50%; bottom: 16px; z-index: 30; width: min(560px, calc(100% - 32px)); transform: translateX(-50%); }
+.vt-prog-float[hidden] { display: none; }
+.vt-prog-float .vt-prog { box-shadow: 0 8px 24px rgba(0, 30, 40, .18); }
 /* Progress (js/view-tools.js progress): text and Cancel above a bar; a moving bar when the amount is unknown. */
 .vt-prog { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .vt-prog-top { display: flex; align-items: center; gap: 12px; }

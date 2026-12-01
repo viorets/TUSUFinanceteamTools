@@ -249,20 +249,22 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || '');
  * `zone` (the tool's view) or pasted (Ctrl/⌘+V) while the tool is shown. A file of another type gets a message in the
  * card saying what this tool opens.
  * opts: { icon, title, text, accept: ['.pdf'], what: 'PDF files', multiple, button: 'Open a file', buttonId, more: [{ id,
- * label, run }], limit, help, zone, heading: 'h2', onFiles(files) }. Returns { el, say(text) }.
+ * label, run }], limit, help, zone, heading: 'h2', onFiles(files), onSkip(text) }. onSkip also gets the message about
+ * files left out (for a tool whose card hides once files are in). Returns { el, say(text) }.
  */
 export function openCard(host, opts) {
-  const { icon = '', title, text, accept = [], what = 'files', multiple = false, button = 'Open a file', buttonId = '', more = [], limit = '', help = '', zone = null, heading = 'h2', onFiles } = opts;
+  const { icon = '', title, text, accept = [], what = 'files', multiple = false, button = 'Open a file', buttonId = '', more = [], limit = '', help = '', zone = null, heading = 'h2', onFiles, onSkip = () => {} } = opts;
   const el = document.createElement('div'); el.className = 'ed-empty vt-open';
   const pasteKey = isMac() ? '⌘V' : 'Ctrl+V';
+  // Limits on one line, drop and paste on their own line, so neither breaks in an odd place.
   el.innerHTML = `${icon}<${heading}>${escH(title)}</${heading}><p>${text}</p>
     <div class="vt-open-acts"><button type="button" class="action-btn"${buttonId ? ` id="${buttonId}"` : ''}>${escH(button)}</button>${more.map((m) => `<button type="button" class="gc-btn"${m.id ? ` id="${m.id}"` : ''}>${escH(m.label)}</button>`).join('')}</div>
-    <p class="ed-limit">${limit ? `${limit} · ` : ''}or drop ${multiple ? 'them' : 'it'} here, or paste with ${pasteKey}</p>
+    ${limit ? `<p class="ed-limit">${limit}</p>` : ''}<p class="ed-limit vt-open-drop">Or drop ${multiple ? 'them' : 'it'} here, or paste with ${pasteKey}</p>
     <p class="vt-open-msg" role="status" hidden></p>
     ${help ? `<p class="help-text ed-help">${help}</p>` : ''}`;
   host.replaceChildren(el);
   const msg = el.querySelector('.vt-open-msg');
-  const say = (t) => { msg.textContent = t; msg.hidden = !t; };
+  const say = (t) => { msg.textContent = t; msg.hidden = !t; if (t) onSkip(t); };
   const input = document.createElement('input'); input.type = 'file'; input.multiple = multiple; input.hidden = true; if (accept.length) input.accept = accept.join(',');
   el.append(input);
   const ok = (f) => !accept.length || accept.some((a) => (a.startsWith('.') ? f.name.toLowerCase().endsWith(a) : f.type === a));

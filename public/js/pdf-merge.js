@@ -6,7 +6,7 @@
 // Keyboard: arrows move between pages, Space chooses, R turns, Delete removes, Ctrl/⌘ + arrows move the chosen
 // pages, Ctrl/⌘ + A chooses all, Ctrl/⌘ + Z undoes. Pages can also be dragged. The bars stay in view while scrolling.
 import { loadLibs } from './pdf-markup.js';
-import { noticeBox, BI } from './view-tools.js';
+import { noticeBox, BI, openCard } from './view-tools.js';
 export { BI }; // the icons now live in view-tools.js
 
 const WARN_BYTES = 12 * 1024 * 1024; // above this in all, iPad Safari may run short of memory
@@ -61,15 +61,18 @@ export function openPdfMerge(root, { download }) {
         <button type="button" class="bt-tool" data-act="none" title="Choose none (Esc)">${BI.close}<span>Done</span></button>
       </div></div>
       <div class="mg-grid" id="mgGrid" role="listbox" aria-multiselectable="true" aria-label="Pages of the merged PDF, in order" tabindex="-1"></div>
-      <div class="cx-empty" id="mgEmpty">${BI.merge}<h3>Merge PDFs into one file</h3>
-        <p>Add two or more PDFs, keep the pages you need, put them in order, then save one PDF or print it.</p>
-        <div class="cx-acts"><button type="button" class="action-btn" id="mgAdd2">Add PDFs</button></div>
-        <p class="bt-quiet">Or drop them here. The files stay on this device.</p></div>
+      <div id="mgEmpty"></div>
     </div>`;
   const grid = $('#mgGrid'); const list = $('#mgList');
   const status = (t) => { $('#mgStatus').textContent = t; };
   const fileOf = (id) => st.files.find((f) => f.id === id);
-  ['#mgAdd', '#mgAdd2'].forEach((s) => { $(s).onclick = () => $('#mgFiles').click(); });
+  $('#mgAdd').onclick = () => $('#mgFiles').click();
+  // Before any file: the shared open-a-file card (js/view-tools.js). It also takes PDFs dropped on this tool or pasted,
+  // whether or not pages are already in, and says when a file is not a PDF (in the card, and in the status line).
+  openCard($('#mgEmpty'), { icon: BI.merge, heading: 'h3', title: 'Merge PDFs into one file',
+    text: 'Add two or more PDFs, keep the pages you need, put them in order, then save one PDF or print it.',
+    button: 'Add PDFs', buttonId: 'mgAdd2', multiple: true, accept: ['.pdf', 'application/pdf'], what: 'PDF files',
+    limit: 'The files stay on this device', zone: root, onFiles: (fs) => addFiles(fs), onSkip: status });
 
   // ---------- undo: the file list and the pages before each change ----------
   const snap = (label) => {
@@ -113,10 +116,7 @@ export function openPdfMerge(root, { download }) {
       total > WARN_BYTES ? 'large files: on iPad, saving may take a while' : '',
       locked.length ? `locked by its author: ${locked.join(', ')} (its pages are copied if the PDF allows it)` : ''].filter(Boolean).join(' · '));
   }
-  $('#mgFiles').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
-  root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); root.classList.add('ed-drop'); } });
-  root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove('ed-drop'); });
-  root.addEventListener('drop', (e) => { root.classList.remove('ed-drop'); if (!e.dataTransfer?.files.length) return; e.preventDefault(); addFiles(e.dataTransfer.files); });
+  $('#mgFiles').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; }); // dropped files: openCard's zone
 
   // Each page's shape before its thumbnail is drawn (no jump from portrait to landscape while scrolling).
   async function sizeOf(file) {

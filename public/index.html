@@ -634,7 +634,6 @@
         <div class="main-content ed-main">
             <div id="pdfEditor" class="ed-box">
             </div>
-            <div class="ed-prog" id="pdfProg" hidden></div>
             <p class="ed-status" id="pdfStatus" role="status"></p>
         </div>
     </div>
@@ -829,11 +828,13 @@
             // pdf-lib, which the editor has loaded); scanned pages and pages still damaged are read by OCR (models load
             // the first time, about 4 MB).
             let ocrFixed = 0; const ocrCheck = [];
-            // Progress with Cancel (js/view-tools.js progress); in full screen, where the bar is out of sight, the
-            // text also shows as a toast. Cancel stops before the next page.
-            const bar = progress($('pdfProg'), { label: 'Reading the PDF\'s text', onCancel: () => status('Stopped. Nothing was downloaded.') });
+            // Progress with Cancel (js/view-tools.js progress), floating at the foot of the editor box, so it takes no
+            // room from the page and shows in full screen too (antislop audit 003 #1, #2). Cancel stops before the next page.
+            const mk = document.querySelector('#pdfEditor .mk') || $('pdfEditor');
+            let ph = mk.querySelector(':scope > .vt-prog-float'); if (!ph) { ph = document.createElement('div'); ph.className = 'vt-prog-float'; mk.append(ph); }
+            const bar = progress(ph, { label: 'Reading the PDF\'s text', onCancel: () => status('Stopped. Nothing was downloaded.') });
             let at = [0, 0];
-            const say = (t, n = at[0], all = at[1]) => { at = [n, all]; bar.set(n, all, t); const fs = document.querySelector('#pdfEditor .mk-full'); if (fs) toast(fs, t); };
+            const say = (t, n = at[0], all = at[1]) => { at = [n, all]; bar.set(n, all, t); };
             const stop = () => { if (bar.signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
             status('');
             let r;
