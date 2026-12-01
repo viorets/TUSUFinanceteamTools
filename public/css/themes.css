@@ -124,7 +124,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* Titles in the CI gradient, as on TUSU Finance Feedback: the brand name, section titles (Chart, Preview, Pages, Tasks)
    and the empty-state titles. fit-content keeps the whole gradient on the words. The brand's subtitle keeps its own
    colour. */
-.brand h1, .gc-h, .cx-empty h3, .ed-empty h2 {
+.brand h1, .gc-h, .cx-empty h3, .ed-empty h2, .hm-title {
   width: fit-content; max-width: 100%;
   background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }

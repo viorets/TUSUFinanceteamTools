@@ -356,7 +356,8 @@ export function openGantt(root, { download }) {
     model = layout(st.tasks, opts(), fitW());
     $('#gcTodayC').value = opts().todayColor; syncToday();
     if (model.empty) {
-      prev.innerHTML = `<div class="gc-empty"><p><b>No tasks yet.</b> Add tasks in the table below, import an Excel sheet, or load the example to see how it works.</p></div>`;
+      prev.innerHTML = `<div class="gc-empty"><p><b>No tasks yet.</b> Type tasks with their start and end dates in the table below, or import an Excel sheet; the chart downloads as PNG or SVG.</p><button type="button" class="gc-btn gc-primary" data-example>Try an example</button></div>`;
+      prev.querySelector('[data-example]').onclick = () => $('#gcExample').click(); // the same as the example button in the Tasks bar
     } else prev.innerHTML = toSvg(model, { bg: '#ffffff' }); // the preview stays white; transparency applies to the PNG
     $('#gcPng').disabled = $('#gcSvg').disabled = !!model.empty;
     if (chartOnly) return;

@@ -6,6 +6,18 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 
 ## Tools
 
+### Start page and Find a tool
+- The site opens on **Start** ("What do you want to make?"). Each tool is a card showing a small picture of the result it gives, in three rows: a chart or a table, an edited document, one result from many files. The pictures follow the chart colour theme.
+- **Drop a file, or choose one**, and it opens in the right tool:
+  - `.pdf` → PDF markup, and several PDFs → Merge PDFs
+  - `.xlsx` → Excel editor
+  - `.xls` and `.csv` → Chart from Excel (the Excel editor reads `.xlsx` only)
+  - `.docx` → Word editor
+  - `.md` and `.txt` → Markdown editor
+- **Recent drafts** lists drafts saved on this device by PDF markup and the Word, Excel and Markdown editors. **Continue** opens a Word, Excel or Markdown draft directly; for a PDF draft it asks for the same PDF again (a PDF draft keeps the marks, not the file).
+- **Find a tool** (above the tool list, or Ctrl/⌘+K from anywhere) finds tools and a few actions by name, file type or job, in English or Thai: "merge", "pdf", "รวม", "chart example", "dark". In the Markdown editor's text, Ctrl/⌘+K still inserts a link.
+- The card pictures are files in `public/img/home/`, listed in `pictures.json`. To replace them, follow `handoff/codex-home-pictures.md`.
+
 ### Chart from Excel
 - Open an `.xlsx`, `.xls` or `.csv` file (first sheet; the first row holds the column names), or **Try an example** (a monthly budget and actual)
 - Options in three groups: **Data** (chart type, categories, values, second values drawn over the first, filter rows), **Style** (colours, gradient, dashed grid lines) and **Text** (font, value labels, label and legend size and colour); Style and Text stay folded until opened
@@ -138,6 +150,11 @@ Everything runs in the browser and needs the internet for its libraries. Drafts,
 ```
 public/index.html                   # the app page: side navigation, each tool's markup, the PDF/Excel/Word file handling, and TOOLS (the registry that loads each tool when it is first shown)
 public/js/libs.js                   # loads SheetJS, Plotly and JSZip once, when a tool first needs them
+public/js/home.js                   # Start page: result cards, drop a file, recent drafts
+public/js/palette.js                # Find a tool (Ctrl/⌘+K)
+public/css/home.css                 # Start page, Find a tool and palette styles
+public/img/home/                    # Start page card pictures and pictures.json (which file each card shows, and where it came from)
+handoff/codex-home-pictures.md      # brief for making new card pictures with Codex
 public/js/chart.js                  # Chart from Excel (Plotly; SVG download)
 public/js/chart-svg.js              # the chart SVG for Illustrator and for Canva (forEditing)
 public/js/pdf-markup.js             # PDF editor module

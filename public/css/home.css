@@ -1,0 +1,92 @@
+/* Start page (js/home.js), Find a tool in the Tools bar, and the Ctrl/⌘+K palette (js/palette.js). Colours from
+   css/themes.css. Card pictures are white paper in both modes; their --s1..--s3 are the chart theme's colours. */
+
+/* ---------- Start page ---------- */
+#homeTool.tool-view.active { display: block; }
+/* Defaults (TUSU Finance CI); js/home.js sets the chosen theme's colours on #homeTool itself, which wins. */
+#homeTool { --s1: #006371; --s2: #2babc2; --s3: #5f9aa3; }
+.hm { width: 100%; }
+.hm-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.hm-title { margin: 0; font-size: 34px; line-height: 1.15; } /* gradient title: css/themes.css */
+.hm-lead { margin: 4px 0 0; color: var(--ink-2); }
+.hm-drop { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 16px; box-sizing: border-box; flex: none; max-width: 30rem;
+  border: 1.5px dashed var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink-2); font-size: 14px; cursor: pointer;
+  transition: border-color .18s ease-out, background-color .18s ease-out; }
+.hm-drop:hover, .hm-drop:focus-visible, .hm-dragging .hm-drop { border-color: var(--accent); background: var(--tint); color: var(--ink); }
+.hm-drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hm-drop svg { flex: none; color: var(--primary-text); }
+.hm-h { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.hm-row { display: grid; gap: 16px; margin-bottom: 22px; }
+.hm-r3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hm-r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hm-last { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); margin-bottom: 0; }
+.hm-card { display: block; min-width: 0; padding: 10px 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+  color: inherit; text-decoration: none; box-shadow: 0 1px 2px rgba(0, 45, 55, .05); cursor: pointer; transition: border-color .18s ease-out; }
+.hm-card:hover, .hm-card:focus-visible { border-color: var(--border-strong); }
+:root[data-mode="dark"] .hm-card:hover, :root[data-mode="dark"] .hm-card:focus-visible { border-color: #3d7480; }
+.hm-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hm-card b { display: block; font-size: 15px; font-weight: 600; }
+.hm-note { display: block; font-size: 13px; color: var(--ink-2); }
+/* The picture: white paper that lifts a little on hover and focus (the page's one motion). */
+.hm-pv { display: grid; place-items: center; height: 96px; margin-bottom: 10px; border: 1px solid #e3ebef; border-radius: 10px; background: #fff; overflow: hidden;
+  transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease-out; }
+.hm-pv svg, .hm-pv img { display: block; max-width: 88%; max-height: 84%; width: auto; height: auto; }
+.hm-pv img { object-fit: contain; }
+.hm-card:hover .hm-pv, .hm-card:focus-visible .hm-pv { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 45, 55, .12); }
+.hm-drafts { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.hm-drafts h3 { margin: 0 0 6px; font-size: 14px; }
+.hm-d { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 40px; border-top: 1px solid var(--border); font-size: 14px; }
+.hm-dn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-dw { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.hm-go { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--primary-text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.hm-go:hover { text-decoration-color: currentColor; }
+.hm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.hm-muted { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); }
+/* iPad landscape and laptop: smaller pictures so the page fits; the drop strip keeps its short label. */
+@media (max-width: 1300px) { .hm-title { font-size: 30px; } .hm-pv { height: 80px; } .hm-r4 { gap: 12px; } .hm-note { font-size: 12.5px; } .hm-more { display: none; } }
+/* Short laptop screens (1366×768): smaller pictures and gaps, so the page still fits without scrolling. */
+@media (max-height: 800px) and (min-width: 1101px) { .hm-pv { height: 70px; } .hm-row { margin-bottom: 16px; } .hm-top { margin-bottom: 14px; } .hm-h { margin-bottom: 8px; } }
+/* iPad portrait: four cards become two; drafts take the whole last row. */
+@media (max-width: 1100px) { .hm-r4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-last { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-drafts { grid-column: 1 / -1; } }
+/* Phone: one column; the drop strip goes under the title. */
+@media (max-width: 640px) {
+  .hm-top { flex-direction: column; align-items: stretch; gap: 12px; } .hm-drop { max-width: none; } .hm-title { font-size: 26px; }
+  .hm-r3, .hm-r4, .hm-last { grid-template-columns: minmax(0, 1fr); } .hm-pv { height: 72px; }
+  .hm-d { grid-template-columns: minmax(0, 1fr) auto; } .hm-dw { grid-column: 1; grid-row: 2; margin-top: -10px; padding-bottom: 6px; }
+}
+
+/* ---------- Find a tool (Tools bar) ---------- */
+/* The bar gained Find a tool and Start: tighter gaps keep every tool in view at 1440×900 (targets stay 44px). */
+@media (min-width: 901px) {
+  #side { gap: 10px; padding-top: 14px; }
+  #side .tab-group { margin-top: 8px; margin-bottom: 4px; }
+  #side .mode-pick { margin-bottom: 6px; }
+  #side .whole-site { margin-top: 0; }
+}
+.find-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--border-strong);
+  border-radius: 12px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: border-color .18s ease-out; }
+.find-btn:hover { border-color: var(--accent); color: var(--ink); }
+.find-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.find-btn svg { flex: none; }
+.find-btn .keys { margin-left: auto; display: flex; gap: 3px; }
+.find-btn kbd, .pal kbd { font: 12px var(--font-family); padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--ink-2); }
+
+/* ---------- Palette ---------- */
+.pal-back { position: fixed; inset: 0; z-index: 900; display: grid; place-items: start center; padding: 14vh 16px 16px; background: rgb(6 7 9 / .38); }
+.pal { width: min(620px, 100%); max-height: 70vh; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: var(--glass-solid);
+  box-shadow: 0 24px 60px rgba(0, 30, 40, .28); overflow: hidden; }
+.pal-in { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-height: 56px; border-bottom: 1px solid var(--border); color: var(--ink-2); }
+.pal-in input, .pal-in input:focus { flex: 1; min-width: 0; height: 52px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; font-size: 17px; outline: none; }
+.pal-in:focus-within { box-shadow: inset 0 -2px 0 var(--accent); } /* the field's focus: the whole row */
+.pal-in input::placeholder { color: var(--ink-2); }
+#palList { overflow: auto; padding: 6px; }
+.pal-h { padding: 8px 12px 2px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.pal-o { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 48px; padding: 4px 12px; border-radius: 10px; cursor: pointer; }
+.pal-o b { display: block; font-weight: 500; }
+.pal-o small { display: block; font-size: 12.5px; color: var(--ink-2); }
+.pal-o[aria-selected="true"] { background: var(--tint); }
+.pal-o svg { color: var(--primary-text); }
+.pal-none { margin: 0; padding: 14px 12px; font-size: 14px; color: var(--ink-2); }
+.pal-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .hm-pv, .hm-card, .hm-drop, .find-btn { transition: none; } .hm-card:hover .hm-pv, .hm-card:focus-visible .hm-pv { transform: none; } }

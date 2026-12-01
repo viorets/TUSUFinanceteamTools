@@ -1,0 +1,14 @@
+{
+  "about": "Start page card pictures (js/home.js reads this). One entry per card. 'file' is in this folder: .svg is placed inline, so style=\"fill:var(--s1,#006371)\" follows the chart colour theme; .png or .webp is shown as an image. Brief for replacing them: handoff/codex-home-pictures.md.",
+  "pictures": {
+    "chart":  { "file": "chart.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "table":  { "file": "table.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "gantt":  { "file": "gantt.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "pdf":    { "file": "pdf.svg",    "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "docx":   { "file": "docx.svg",   "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "xlsx":   { "file": "xlsx.svg",   "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "md":     { "file": "md.svg",     "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "merge":  { "file": "merge.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
+    "rename": { "file": "rename.svg", "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" }
+  }
+}

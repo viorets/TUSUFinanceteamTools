@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="css/gantt.css">
     <link rel="stylesheet" href="css/batch.css">
     <link rel="stylesheet" href="css/md-edit.css">
+    <link rel="stylesheet" href="css/home.css">
     
     <style>
         /* Theme Configuration based on Coolors Palette */
@@ -470,9 +471,13 @@
             <label class="whole-site" title="The chart colours also colour the site: page, panels, text and buttons. The two TUSU themes keep the site's own colours."><input type="checkbox" id="wholeSite"> Use for the whole site</label>
         </div>
 
+        <!-- Find a tool or an action (js/palette.js); also Ctrl/⌘+K from anywhere. -->
+        <button type="button" class="find-btn" id="findBtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find a tool<span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span></button>
+
         <div class="tabs-container" id="toolList" role="tablist" aria-orientation="vertical" aria-label="Tools">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="homeTool" onclick="switchTab('homeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Start</span></button>
             <span class="tab-group" aria-hidden="true">Make</span>
-            <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="svgTool" onclick="switchTab('svgTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg><span>Chart from Excel</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="svgTool" onclick="switchTab('svgTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg><span>Chart from Excel</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="wordTool" onclick="switchTab('wordTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg><span>Word table from Excel</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="ganttTool" onclick="switchTab('ganttTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v16h18"/><path d="M7 8h6M10 12h8M8 16h5"/></svg><span>Gantt chart</span></button>
             <span class="tab-group" aria-hidden="true">Edit</span>
@@ -490,7 +495,10 @@
     <!-- ========================================== -->
     <!-- TOOL 1: CHART FROM EXCEL (Plotly → SVG)      -->
     <!-- ========================================== -->
-    <div id="svgTool" class="tool-view active">
+    <!-- START PAGE (js/home.js): pick a tool by its result, drop a file, continue a draft -->
+    <div id="homeTool" class="tool-view active"></div>
+
+    <div id="svgTool" class="tool-view">
         <!-- Options: Data first (the only part needed to get a chart), then Style and Text, folded until wanted. -->
         <div class="sidebar cx-side">
             <fieldset class="cx-group">
@@ -754,7 +762,7 @@
         });
         // Tool names as tooltips.
         document.querySelectorAll('.tab-btn').forEach((b) => { b.title = b.querySelector('span').textContent; });
-        // Open the tool named in the address (#svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #merge, #rename).
+        // Open the tool named in the address (#home, #svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #merge, #rename); none opens Start.
         (() => { const b = document.querySelector(`[aria-controls="${location.hash.slice(1)}Tool"]`); if (b) switchTab(b.getAttribute('aria-controls'), b); })();
         { const now = document.querySelector('.tool-now'); if (now && !now.childNodes.length) showNow(document.querySelector('.tab-btn.active')); }
 
@@ -768,6 +776,7 @@
         import { markSaved } from './js/ribbon.js';
         import { viewControls } from './js/themes.js';
         import { jszip } from './js/libs.js';
+        import { openPalette } from './js/palette.js'; // small; loaded with the page so Ctrl/⌘+K opens at once and no typed letter is lost
         viewControls(document.getElementById('modePick'), document.getElementById('chartPick'), document.getElementById('wholeSite'));
         // The PDF editor's parts, set when it starts (TOOLS.pdfTool).
         let openPdfEditor, MAX_BYTES, WARN_BYTES, pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts, siteFont, SITE_FONTS;
@@ -977,27 +986,43 @@
                 } catch (err) { say(err.message); console.error(err); }
                 finally { busy = false; }
             };
-            $(`${kind}FileInput`).onchange = async (e) => {
-                const f = e.target.files[0]; e.target.value = '';
-                if (!f) return;
-                if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open another file anyway?')) return;
-                name = f.name; key = `${kind}:${f.name}:${f.size}`; say(`Opening ${f.name} (${mb(f.size)})…`);
-                let bytes = await f.arrayBuffer(); let fromDraft = null;
-                const d = await drafts.get(key);
-                if (d && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) { bytes = d.bytes; fromDraft = d; }
+            // Opens bytes in the editor: a picked file, or a draft (fromDraft). The draft key stays the file's, so a later
+            // Save draft updates the same draft.
+            const load = async (fname, size, bytes, fromDraft, k) => {
+                name = fname; key = k;
                 try {
                     office[kind] = await open(root, bytes);
-                    say(`${f.name} · ${mb(f.size)}${fromDraft ? ' · draft restored' : ''}${await losses(kind, bytes)}`);
+                    say(`${fname} · ${mb(size)}${fromDraft ? ' · draft restored' : ''}${await losses(kind, bytes)}`);
                     barActions(root, p, { open: () => $(`${kind}FileInput`).click(), draft, download: dl, more: kind === 'xlsx' ? XLSX_FORMATS : null, tips: TIPS[kind] });
                     if (fromDraft) markSaved(root, p, fromDraft.at);
                 } catch (err) { office[kind] = null; say(err.message); console.error(err); }
             };
+            $(`${kind}FileInput`).onchange = async (e) => {
+                const f = e.target.files[0]; e.target.value = '';
+                if (!f) return;
+                if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open another file anyway?')) return;
+                const k = `${kind}:${f.name}:${f.size}`; say(`Opening ${f.name} (${mb(f.size)})…`);
+                let bytes = await f.arrayBuffer(); let fromDraft = null;
+                const d = await drafts.get(k);
+                if (d && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) { bytes = d.bytes; fromDraft = d; }
+                await load(f.name, f.size, bytes, fromDraft, k);
+            };
+            // The start page's Continue: the draft itself, by its key.
+            officeDraft[kind] = async (k, fname) => {
+                if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open the draft anyway?')) return;
+                const d = await drafts.get(k);
+                if (!d) { say(`The draft of ${fname} is no longer on this device.`); return; }
+                say(`Opening the draft of ${fname}…`);
+                await load(fname, d.bytes.byteLength, d.bytes, d, k);
+            };
         }
+        const officeDraft = {};
         // Each tool's code loads and starts the first time the tool is shown (a click, its #hash, or another tool
         // handing it a file), once. startTool(id) resolves to what the tool's start returns (the Markdown editor's
         // { open, isDirty }, the Excel and Word editor modules). If loading fails (no connection), the next try loads again.
         let md = null;
         const TOOLS = {
+            homeTool: () => import('./js/home.js').then((m) => m.openHome($('homeTool'), { open: showById, openFiles, continueDraft })),
             svgTool: () => import('./js/chart.js').then((m) => m.openChart($('svgTool'))),
             wordTool: () => import('./js/word-table.js').then((m) => m.openWordTable($('wordTool'), { download })),
             ganttTool: () => import('./js/gantt.js').then((m) => m.openGantt($('ganttTool'), { download })),
@@ -1022,7 +1047,89 @@
         }
         // Showing a tool starts it; the tool open now (from the address, or the first one) starts straight away.
         const showTool = window.switchTab;
-        window.switchTab = (id, btn) => { showTool(id, btn); startTool(id).catch(() => {}); };
+        window.switchTab = (id, btn) => {
+            showTool(id, btn);
+            const s = startTool(id); s.catch(() => {});
+            if (id === 'homeTool') s.then((h) => h?.refresh(), () => {}); // drafts saved since the start page was last shown
+        };
+        const showById = (id) => { const b = document.querySelector(`.tab-btn[aria-controls="${id}"]`); if (b) window.switchTab(id, b); };
+
+        // A file handed to a tool (start page drop or pick): shown in its tool, then given to the tool's own file input,
+        // so it opens exactly as if picked there. Several PDFs go to Merge PDFs.
+        const ext = (f) => (/\.([^.]+)$/.exec(f.name)?.[1] || '').toLowerCase();
+        const TYPE_TOOL = { pdf: ['pdfTool', 'pdfFileInput'], xlsx: ['xlsxTool', 'xlsxFileInput'], xls: ['svgTool', 'fileInput'], csv: ['svgTool', 'fileInput'],
+            docx: ['docxTool', 'docxFileInput'], md: ['mdTool', 'mdFile'], markdown: ['mdTool', 'mdFile'], txt: ['mdTool', 'mdFile'] };
+        const feed = (input, files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files; input.dispatchEvent(new Event('change')); };
+        const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files.</p>';
+        async function openFiles(files) {
+            if (files.length > 1) {
+                if (files.every((f) => ext(f) === 'pdf')) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
+                noticeBox('Open one file at a time', `<p>Several PDFs open together in Merge PDFs. Other files open one at a time; to rename many files, use Rename files.</p>${OPENS}`, [{ v: true, label: 'OK', primary: true }]);
+                return;
+            }
+            const f = files[0]; const to = TYPE_TOOL[ext(f)];
+            if (!to) { noticeBox(`${f.name.replace(/[&<>"]/g, '')} cannot be opened here`, OPENS, [{ v: true, label: 'OK', primary: true }], { tone: 'warn' }); return; }
+            showById(to[0]);
+            try { await startTool(to[0]); } catch { return; } // startTool has said so
+            const input = $(to[1]); if (input) feed(input, [f]);
+        }
+        // Continue a draft listed on the start page.
+        async function continueDraft(d) {
+            if (d.kind === 'xlsx' || d.kind === 'docx') { showById(`${d.kind}Tool`); officeDraft[d.kind](d.key, d.name); return; }
+            if (d.kind === 'md') {
+                showById('mdTool');
+                const m = await startTool('mdTool'); let text = null;
+                try { text = JSON.parse(localStorage.getItem('md-drafts-v1') || '{}')[d.name]?.text; } catch { /* storage off */ }
+                if (text != null) m.open(d.name, text, `${d.name} · draft restored`);
+                return;
+            }
+            // PDF drafts keep the marks only: choosing the same PDF again brings them back (the picker opens from this click).
+            showById('pdfTool'); status(`Choose ${d.name} again to continue from its draft.`); $('pdfFileInput').click();
+        }
+
+        // Find a tool (Ctrl/⌘+K, or the button above the tool list): the tools, and actions that do something real.
+        const PAL_TOOLS = {
+            homeTool: ['Pick a tool by its result, drop a file, continue a draft', 'home start begin หน้าแรก drafts'],
+            svgTool: ['A chart as SVG from an Excel or CSV sheet', 'graph plot svg illustrator canva กราฟ แผนภูมิ xlsx csv'],
+            wordTool: ['A Word table from an Excel sheet', 'table docx copy ตาราง word xlsx'],
+            ganttTool: ['A Gantt chart or timeline from tasks', 'timeline schedule plan แผนงาน ตารางเวลา'],
+            pdfTool: ['Text boxes, highlights, edit text; PDF to Word or Markdown', 'annotate highlight sign edit pdf ocr word markdown แก้ pdf'],
+            docxTool: ['Edit a .docx in its own layout', 'docx word document เอกสาร'],
+            xlsxTool: ['Cells and live formulas in an .xlsx', 'spreadsheet formula xlsx excel ตาราง สูตร'],
+            mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
+            mergeTool: ['Several PDFs into one: order, turn, remove pages', 'merge combine join pages รวม pdf'],
+            renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
+        };
+        const click = (sel) => () => document.querySelector(sel)?.click();
+        const then = (id, fn) => () => { showById(id); startTool(id).then(fn, () => {}); };
+        const PAL_ACTIONS = [
+            ['Chart from Excel: try the example', 'A monthly budget and actual', 'svgTool', then('svgTool', click('#chartExample'))],
+            ['Gantt chart: load the example tasks', 'Replaces the tasks in the table, after asking', 'ganttTool', then('ganttTool', click('#gcExample'))],
+            ['PDF markup: open a PDF…', 'Choose a PDF on this device', 'pdfTool', () => { showById('pdfTool'); $('pdfFileInput').click(); }],
+            ['Excel editor: open a workbook…', 'Choose an .xlsx on this device', 'xlsxTool', () => { showById('xlsxTool'); $('xlsxFileInput').click(); }],
+            ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
+            ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
+            ['Merge PDFs: add PDFs…', 'Choose the PDFs to put together', 'mergeTool', then('mergeTool', click('#mgFiles'))],
+            ['Appearance: dark', 'Dark mode for the whole site', null, click('#modePick input[value="dark"]')],
+            ['Appearance: light', 'Light mode for the whole site', null, click('#modePick input[value="light"]')],
+            ['Appearance: follow this device', 'Light or dark as the device is set', null, click('#modePick input[value="auto"]')],
+        ];
+        function paletteItems() {
+            const icon = (b) => b?.querySelector('svg')?.outerHTML || '';
+            const tools = [...document.querySelectorAll('#toolList .tab-btn')].map((b) => {
+                const id = b.getAttribute('aria-controls'); const [note, keys] = PAL_TOOLS[id] || ['', ''];
+                return { group: 'Tools', name: b.querySelector('span').textContent, note, keys, icon: icon(b), run: () => showById(id) };
+            });
+            const acts = PAL_ACTIONS.map(([name, note, id, run]) => ({ group: 'Actions', name, note, keys: PAL_TOOLS[id]?.[1] || 'theme mode โหมด มืด สว่าง', icon: icon(document.querySelector(`.tab-btn[aria-controls="${id}"]`)), run }));
+            return [...tools, ...acts];
+        }
+        const findPalette = (opener) => openPalette(paletteItems(), opener);
+        $('findBtn').addEventListener('click', (e) => { if (window.toolDrawer?.isOpen()) window.toolDrawer.set(false); findPalette(e.currentTarget); });
+        // Ctrl/⌘+K anywhere, unless the open editor uses it (the Markdown editor's Insert link handles it first).
+        document.addEventListener('keydown', (e) => {
+            if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return;
+            e.preventDefault(); if (window.toolDrawer?.isOpen()) window.toolDrawer.set(false); findPalette(document.activeElement);
+        });
         bindOffice('xlsx', (root, bytes) => startTool('xlsxTool').then((m) => m.openXlsxEditor(root, bytes)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         bindOffice('docx', (root, bytes) => startTool('docxTool').then((m) => m.openDocxEditor(root, bytes)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         startTool(document.querySelector('.tool-view.active')?.id).catch(() => {});
