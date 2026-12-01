@@ -18,7 +18,7 @@
 .hm-dl b { display: block; font-weight: 600; color: var(--ink); white-space: nowrap; }
 .hm-dl small { display: block; font-size: 12.5px; color: var(--ink-2); }
 .hm-h { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
-.hm-row { display: grid; gap: 16px; margin-bottom: 22px; }
+.hm-row { display: grid; gap: 16px; margin-bottom: 24px; }
 .hm-r3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hm-r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hm-last { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); margin-bottom: 0; }
@@ -40,11 +40,11 @@
 .hm-d { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 40px; border-top: 1px solid var(--border); font-size: 14px; }
 .hm-dn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-dw { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.hm-go { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--primary-text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+.hm-go { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--primary-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .hm-go:hover { text-decoration-color: currentColor; }
 .hm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.hm-muted { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.hm-muted { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
 /* iPad landscape and laptop: smaller pictures so the page fits; the drop strip keeps its short label. */
 @media (max-width: 1300px) { .hm-title { font-size: 30px; } .hm-pv { height: 80px; } .hm-r4 { gap: 12px; } .hm-note { font-size: 12.5px; } }
 /* Short laptop screens (1366×768): smaller pictures and gaps, so the page still fits without scrolling. */
@@ -89,7 +89,7 @@
 .find-btn:hover { border-color: var(--accent); color: var(--ink); }
 .find-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .find-btn svg { flex: none; }
-.find-btn .keys { margin-left: auto; display: flex; gap: 3px; }
+.find-btn .keys { margin-left: auto; display: flex; gap: 4px; }
 .find-btn kbd, .pal kbd { font: 12px var(--font-family); padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--ink-2); }
 
 /* ---------- Palette ---------- */
@@ -97,7 +97,7 @@
 .pal { width: min(620px, 100%); max-height: 70vh; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: var(--glass-solid);
   box-shadow: 0 24px 60px rgba(0, 30, 40, .28); overflow: hidden; }
 .pal-in { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-height: 56px; border-bottom: 1px solid var(--border); color: var(--ink-2); }
-.pal-in input, .pal-in input:focus { flex: 1; min-width: 0; height: 52px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; font-size: 17px; outline: none; }
+.pal-in input, .pal-in input:focus { flex: 1; min-width: 0; height: 52px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; font-size: 16px; outline: none; }
 .pal-in:focus-within { box-shadow: inset 0 -2px 0 var(--accent); } /* the field's focus: the whole row */
 .pal-in input::placeholder { color: var(--ink-2); }
 #palList { overflow: auto; padding: 6px; }

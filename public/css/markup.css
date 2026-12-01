@@ -17,7 +17,7 @@
 .mk { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface-2, #e8eef0); }
 .mk-bar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px;
   font-size: 14px; border-radius: 16px; }
-.mk-tools { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 22px; background: var(--tint, rgba(43, 171, 194, .12)); }
+.mk-tools { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 22px; background: var(--tint, rgba(43, 171, 194, .12)); }
 .mk-bar button { border: 0; font: inherit; font-size: 14px; min-height: 40px; padding: 6px 14px; border-radius: 980px; cursor: pointer; color: var(--ink, #1d1d1f); background: var(--tint, rgba(43, 171, 194, .12)); }
 .mk-tools button { background: none; }
 .mk-bar button[aria-pressed="true"] { background: var(--primary-fill, #006371); color: var(--on-primary, #fff); }
@@ -127,11 +127,11 @@
 .markup-page .mk-head .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .markup-page .mk-root { height: calc(100dvh - var(--chrome-h, 120px) - 150px); min-height: 440px; border-radius: 14px; overflow: hidden; }
 .markup-page .mk-root:has(.mk-steps) { height: auto; min-height: 0; overflow: visible; }
-.mk-steps ol { margin: 0 0 12px; padding-left: 22px; line-height: 1.6; }
+.mk-steps ol { margin: 0 0 12px; padding-left: 24px; line-height: 1.6; }
 .mk-steps li + li { margin-top: 10px; }
 .notice.orange { align-items: center; flex-wrap: wrap; background: rgba(255, 159, 10, .12); border: 1px solid rgba(255, 159, 10, .4); }
 .notice .grow { flex: 1; min-width: 200px; }
-.mk-steps { padding: 18px 22px; }
+.mk-steps { padding: 18px 24px; }
 .mk-steps .ic { vertical-align: -2px; }
 .mk-lock { display: flex; gap: 6px; align-items: center; }
 
@@ -144,7 +144,7 @@
 .mk-caution svg { flex: none; }
 .mk[data-tool="edit"] .mk-caution { display: flex; }
 /* Edit text: Edit / Markup (what new text looks like), beside the caution line */
-.mk-emode { display: none; padding: 3px; border-radius: 980px; background: var(--tint, rgba(43, 171, 194, .12)); }
+.mk-emode { display: none; padding: 4px; border-radius: 980px; background: var(--tint, rgba(43, 171, 194, .12)); }
 .mk[data-tool="edit"] .mk-emode { display: inline-flex; }
 .mk-bar .mk-emode button { background: none; min-height: 34px; padding: 4px 14px; }
 .mk-bar .mk-emode button[aria-pressed="true"] { background: var(--primary-fill, #006371); color: var(--on-primary, #fff); }

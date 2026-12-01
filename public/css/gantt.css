@@ -5,6 +5,9 @@
 .gc-empty { padding: 48px 24px; max-width: 46ch; margin: 0 auto; text-align: center; color: #3d5a6c; line-height: 1.5; background: #fff; } /* inside the white chart paper */
 .gc-empty b { color: var(--fg-color); }
 .gc-empty .gc-btn { margin-top: 12px; min-height: 44px; padding: 0 20px; }
+/* Date fields stay wide enough for dd/mm/yyyy beside their calendar button; the task table scrolls sideways in its
+   own box (.gc-table-wrap) when that makes it wider. */
+.gc-table .gc-date input[type="text"] { min-width: 6.5em; }
 
 .gc-side .gc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .gc-side input[type="text"] { font: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; color: var(--fg-color); background: var(--surface); }
