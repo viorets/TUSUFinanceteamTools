@@ -138,7 +138,8 @@ export async function openXlsxEditor(root, bytes) {
     <div class="xe-pop" id="xe-pop" hidden></div><div class="xe-hint" id="xe-hint" hidden></div></div>`;
   const $ = (s) => root.querySelector(s);
   const box = $('.oe'); const grid = $('#xe-grid'); const canvas = $('.xe-canvas'); const fxin = $('#xe-fxin'); const nameBox = $('#xe-name');
-  const rb = ribbon(spec, 'xe', 1); $('.xe-top').append(rb);
+  // On touch screens the 44 px ribbon wraps to four rows, so it starts folded (antislop audit 004 #1).
+  const rb = ribbon(spec, 'xe', 1, { folded: matchMedia('(pointer: coarse)').matches }); $('.xe-top').append(rb);
   const tools = document.createElement('span'); tools.className = 'oe-tools'; tools.innerHTML = viewBar('xe', undefined, { help: true }); $('.xe-top').append(tools);
   const zoom = cssZoom(box, grid, () => canvas, 'xe');
   fullScreen(box, 'xe', 'oe-full');

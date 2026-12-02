@@ -161,8 +161,9 @@ const TH_LABELS = {
   "Download": "ดาวน์โหลด",
   "Open a file": "เปิดไฟล์",
 };
-export function ribbon(spec, prefix, start = 0) {
-  const el = document.createElement('div'); el.className = 'rb';
+// folded: start with only the tabs showing; a tap on a tab opens its groups (Excel on touch screens).
+export function ribbon(spec, prefix, start = 0, { folded = false } = {}) {
+  const el = document.createElement('div'); el.className = folded ? 'rb rb-min' : 'rb';
   const tabs = spec.map((t, i) => `<button type="button" role="tab" class="rb-tab${t.file ? ' rb-file' : ''}" id="${prefix}-tab-${i}" aria-selected="${i === start}" aria-controls="${prefix}-pan-${i}">${esc(say(t.tab))}</button>`).join('');
   const item = (it) => {
     if (it.btn) return `<button type="button" class="rb-btn" id="${it.btn}" title="${esc(say(it.title))}" aria-label="${esc(say(it.title))}"${it.toggle ? ' aria-pressed="false"' : ''}>${it.icon}${it.text ? `<span class="rb-txt">${esc(say(it.text))}</span>` : ''}</button>`;
@@ -173,6 +174,7 @@ export function ribbon(spec, prefix, start = 0) {
   };
   const panels = spec.map((t, i) => `<div class="rb-pan" role="tabpanel" id="${prefix}-pan-${i}" aria-labelledby="${prefix}-tab-${i}"${i !== start ? ' hidden' : ''}>${t.groups.map((g) => `<div class="rb-grp" role="group" aria-label="${esc(say(g.label))}"><div class="rb-items">${g.items.map(item).join('')}</div><span class="rb-glabel">${esc(say(g.label))}</span></div>`).join('')}</div>`).join('');
   el.innerHTML = `<div class="rb-tabs" role="tablist">${tabs}</div><div class="rb-pans">${panels}</div>`;
+  if (folded) el.querySelectorAll('.rb-tab').forEach((x) => { x.setAttribute('aria-expanded', 'false'); x.title = 'Show the ribbon'; });
   el.querySelector('.rb-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.rb-tab'); if (!b) return;
     // The open tab again: fold the groups away or back (Office's collapsed ribbon); any other tab unfolds them.
