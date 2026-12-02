@@ -1,14 +1,50 @@
 {
   "about": "Start page card pictures (js/home.js reads this). One entry per card. 'file' is in this folder: .svg is placed inline, so style=\"fill:var(--s1,#006371)\" follows the chart colour theme; .png or .webp is shown as an image. Brief for replacing them: handoff/codex-home-pictures.md.",
   "pictures": {
-    "chart":  { "file": "chart.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "table":  { "file": "table.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "gantt":  { "file": "gantt.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "pdf":    { "file": "pdf.svg",    "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "docx":   { "file": "docx.svg",   "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "xlsx":   { "file": "xlsx.svg",   "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "md":     { "file": "md.svg",     "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "merge":  { "file": "merge.svg",  "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" },
-    "rename": { "file": "rename.svg", "source": "drawn by hand (Phase D mock-up, 1 Dec 2026)" }
+    "chart": {
+      "file": "chart.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw two distinct filled lines for budget and actual, both with visible edges, over a light grid. Use an outlined dot at the final point of each series."
+    },
+    "table": {
+      "file": "table.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw a Word-style table with a tinted header, four rows, alternate bands, thin borders, wider labels on the left and aligned values on the right."
+    },
+    "gantt": {
+      "file": "gantt.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw four staggered task bars on a simple timeline grid with a left label column and a dashed today marker in front of the bars."
+    },
+    "pdf": {
+      "file": "pdf.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw a document page with one yellow highlight, a small boxed note and a teal pen arrow linking the note to the text."
+    },
+    "docx": {
+      "file": "docx.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw a centred Word page with a strong heading, two paragraphs and a small two-column table."
+    },
+    "xlsx": {
+      "file": "xlsx.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw a spreadsheet with row and column headers, numeric marks, a teal total row and one green selected cell with its fill handle."
+    },
+    "md": {
+      "file": "md.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw a note with a strong heading and three checklist rows. Tick the first two and leave the third open."
+    },
+    "merge": {
+      "file": "merge.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw three overlapping input pages, a single right arrow and a neatly aligned output document with visible page edges."
+    },
+    "rename": {
+      "file": "rename.svg",
+      "source": "Codex (GPT-6), 2026-12-01",
+      "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw two three-row lists with per-row arrows. Change scan_0412.pdf, scan_0413.pdf and scan_0414.pdf to 01 งบประมาณ.pdf, 02 รายรับ.pdf and 03 สรุป.pdf."
+    }
   }
 }
