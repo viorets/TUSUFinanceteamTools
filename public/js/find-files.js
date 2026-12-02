@@ -36,7 +36,7 @@ async function readPdf(file, { scans, say, stop }) {
 }
 
 // Word: the paragraphs of the body in reading order (tables' cells included), as the Word editor shows them.
-async function readDocx(file) {
+export async function readDocx(file) {
   const zip = await (await jszip()).loadAsync(await file.arrayBuffer());
   const xml = await zip.file('word/document.xml')?.async('string');
   if (!xml) throw new Error('not a Word document');

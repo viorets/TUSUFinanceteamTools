@@ -22,5 +22,7 @@ const lib = (url, name) => () => (window[name] ? Promise.resolve(window[name]) :
 export const xlsx = lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'XLSX');
 /** Plotly: draws the charts of Chart from Excel and writes their SVG. */
 export const plotly = lib('https://cdn.plot.ly/plotly-2.27.0.min.js', 'Plotly');
+/** jsdiff: line and word differences (Compare two versions). */
+export const jsdiff = lib('https://cdnjs.cloudflare.com/ajax/libs/jsdiff/5.2.0/diff.min.js', 'Diff');
 /** JSZip: reads and writes .docx, .xlsx and .zip files. */
 export const jszip = lib('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'JSZip');

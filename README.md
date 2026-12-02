@@ -115,6 +115,13 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 - Matches are listed by file with the words around them, marked; the list has its own filter. Clicking a match opens the file in its editor at that page, cell (on its sheet), paragraph or line
 - Several mixed files dropped on the Start page offer **Find in these files**
 
+### Compare two versions
+- Choose the older file as **Before** and the newer as **After** (or drop both: the older one becomes Before). **Swap** turns them round
+- **Excel with Excel** (.xlsx, .xls, .csv): sheet by sheet, each changed cell with its old and new value and, for figures, the difference; rows added and removed are found by diffing the rows, so an inserted row does not shift the rest. **Match rows** by a key column (an account code) compares rows whatever their order. Sheets only on one side are listed
+- **Text with text** (PDF, Word, Markdown and plain text, in any mix): paragraph by paragraph, side by side, with the changed words marked (Thai is split into words); a regulation's clauses (ข้อ N) are paragraphs of their own even where the PDF runs them together. Spacing, Markdown markup and Thai against Arabic digits are not changes. **Only changes in figures** hides the rest (clause numbers do not count as figures); unchanged paragraphs fold into one line each run
+- **Download the changes (.xlsx)**: the list as a sheet
+- Two files dropped together on the Start page offer **Compare these two**
+
 ### Merge PDFs
 - **Add PDFs** (or drop them on the page); each file's pages are added at the end, as page cards with thumbnails. On iPad and narrow windows the pages come first and the file list under them
 - Keep only some pages of a file (**Pages**: `1-3, 5`, `8-`); move a whole file up or down with its pages
@@ -191,6 +198,8 @@ public/js/tables-xlsx.js            # tables to an Excel workbook, one sheet eac
 public/js/xlsx-check.js             # Excel editor's Check: formula errors, numbers as text, formulas out of line, short SUM ranges, stale results, hidden parts, links
 public/js/find-files.js             # Find in files: reading PDF, Word, Excel, Markdown and text into records; the tool's page
 public/js/find-core.js              # Find in files: the search (digits and commas folded, whole figures only)
+public/js/compare.js                # Compare two versions: reading the two files, the side-by-side view and the changes sheet
+public/js/compare-core.js           # Compare: paragraph and word differences, rows by order or by a key column (jsdiff)
 public/js/pdf-ocr.js                # OCR for scanned or damaged pages (OpenThai OCR + onnxruntime-web)
 public/js/pdf-realtext.js           # text boxes as real, shaped Thai text in the PDF; font faces and fallbacks
 public/js/pdf-redact.js             # removes text in given areas from a page's content stream (Edit text)

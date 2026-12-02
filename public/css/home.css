@@ -84,8 +84,9 @@
   #side .mode-pick { margin-bottom: 6px; }
   #side .whole-site { margin-top: 0; }
 }
-/* Short screens (a laptop at 1366×768, an iPad sideways at 1180×820), since Find in files joined the bar: the group
-   headings sit closer, and with a mouse or trackpad the tool rows are 36px. Touch screens keep 44px rows. */
+/* Short screens (a laptop at 1366×768, an iPad sideways at 1180×820): the group headings sit closer, and with a mouse
+   or trackpad the tool rows are 36px. Touch screens keep 44px rows. When the tools still do not fit, the list scrolls
+   inside the bar and the open tool is kept in view (index.html keepInView; owner's choice, 2 Dec 2026). */
 @media (min-width: 901px) and (max-height: 860px) {
   #side .tab-group { margin-top: 4px; margin-bottom: 2px; }
 }

@@ -86,6 +86,7 @@
             padding: 18px 12px 12px;
             border-radius: 24px; /* glass surface, border and shadow: css/themes.css */
             overflow-y: auto;
+            overscroll-behavior: contain; /* scrolling the tool list does not scroll the page */
             scrollbar-width: thin;
             z-index: 10;
         }
@@ -491,6 +492,7 @@
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mdTool" onclick="switchTab('mdTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M16 9v6M13.5 12.5 16 15l2.5-2.5"/></svg><span>Markdown editor</span></button>
             <span class="tab-group" aria-hidden="true">Check</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="findTool" onclick="switchTab('findTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M8 10.5h5"/></svg><span>Find in files</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="compareTool" onclick="switchTab('compareTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M5.5 9h2M16.5 9h2M16.5 13h2"/></svg><span>Compare</span></button>
             <span class="tab-group" aria-hidden="true">Batch</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Merge PDFs</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="renameTool" onclick="switchTab('renameTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h9"/><path d="m15.5 18.5 5-5-2-2-5 5-.6 2.6z"/></svg><span>Rename files</span></button>
@@ -680,6 +682,11 @@
     <div id="findTool" class="tool-view"></div>
 
     <!-- ========================================== -->
+    <!-- COMPARE TWO VERSIONS (js/compare.js)       -->
+    <!-- ========================================== -->
+    <div id="compareTool" class="tool-view"></div>
+
+    <!-- ========================================== -->
     <!-- TOOL 8: MERGE PDFS (js/pdf-merge.js)       -->
     <!-- ========================================== -->
     <div id="mergeTool" class="tool-view"></div>
@@ -697,6 +704,11 @@
         // --- TAB MANAGEMENT ---
         // Narrow screens: the top bar shows the open tool's icon and name.
         function showNow(b) { const now = document.querySelector('.tool-now'); if (now && b) now.replaceChildren(...[...b.children].map((c) => c.cloneNode(true))); }
+        function keepInView(b) {
+            const side = document.getElementById('side'); if (!side || !b || side.scrollHeight <= side.clientHeight) return;
+            const r = b.getBoundingClientRect(); const s = side.getBoundingClientRect();
+            if (r.top < s.top + 12) side.scrollTop -= s.top + 12 - r.top; else if (r.bottom > s.bottom - 12) side.scrollTop += r.bottom - (s.bottom - 12);
+        }
         function switchTab(tabId, btnElement) {
             // Update active states for views
             document.querySelectorAll('.tool-view').forEach(view => view.classList.remove('active'));
@@ -706,6 +718,8 @@
             document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.remove('active'); btn.setAttribute('aria-selected', 'false'); });
             btnElement.classList.add('active');
             btnElement.setAttribute('aria-selected', 'true');
+            // On a short screen the tool list scrolls inside the bar (owner's choice, 2 Dec 2026): the open tool is kept in view.
+            keepInView(btnElement);
             // Narrow screens: the open tool shows in the top bar, and the drawer closes once a tool is chosen.
             showNow(btnElement);
             if (window.toolDrawer?.isOpen()) window.toolDrawer.set(false);
@@ -740,7 +754,7 @@
         });
         // Tool names as tooltips.
         document.querySelectorAll('.tab-btn').forEach((b) => { b.title = b.querySelector('span').textContent; });
-        // Open the tool named in the address (#home, #svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #find, #merge, #rename); none opens Start.
+        // Open the tool named in the address (#home, #svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #find, #compare, #merge, #rename); none opens Start.
         (() => { const b = document.querySelector(`[aria-controls="${location.hash.slice(1)}Tool"]`); if (b) switchTab(b.getAttribute('aria-controls'), b); })();
         { const now = document.querySelector('.tool-now'); if (now && !now.childNodes.length) showNow(document.querySelector('.tab-btn.active')); }
 
@@ -1119,6 +1133,7 @@
             docxTool: () => import('./js/docx-edit.js'),
             mdTool: () => import('./js/md-edit.js').then((m) => (md = m.openMd($('mdTool'), { download, zip: zipLib }))),
             findTool: () => import('./js/find-files.js').then((m) => m.openFindFiles($('findTool'), { openAt })),
+            compareTool: () => import('./js/compare.js').then((m) => m.openCompare($('compareTool'), { download })),
             mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download })),
             renameTool: () => import('./js/batch-rename.js').then((m) => m.openBatchRename($('renameTool'), { download })),
         };
@@ -1150,8 +1165,9 @@
         async function openFiles(files) {
             if (files.length > 1) {
                 if (files.every((f) => ext(f) === 'pdf')) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
-                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Merge PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [{ v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
+                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Merge PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(files.length === 2 ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
                 if (go === 'find') { showById('findTool'); (await startTool('findTool'))?.addFiles(files); }
+                if (go === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); }
                 return;
             }
             const f = files[0]; const to = TYPE_TOOL[ext(f)];
@@ -1201,6 +1217,7 @@
             xlsxTool: ['Cells and live formulas in an .xlsx', 'spreadsheet formula xlsx excel ตาราง สูตร'],
             mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
             findTool: ['A word, a phrase or a figure in many files at once', 'search find folder grep figure amount ค้นหา หา ไฟล์ ตัวเลข'],
+            compareTool: ['Two versions side by side: what changed in a budget or a document', 'compare diff versions changes track เปรียบเทียบ ฉบับ แก้ไข'],
             mergeTool: ['Several PDFs into one: order, turn, remove pages', 'merge combine join pages รวม pdf'],
             renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
         };
