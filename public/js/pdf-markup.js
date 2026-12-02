@@ -1288,7 +1288,9 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
   }
   let exportNotes = [];
 
-  return { marks: () => structuredClone(st.marks), isDirty: () => st.dirty, clean: () => { st.dirty = false; }, exportPdf, notes: () => exportNotes, name, doc };
+  // goTo(n): scroll to the PDF's own page n (added blank pages are not counted), as a finding of the Number check does.
+  const goTo = (n) => { const p = orig[n - 1]; if (!p) return; p.el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); p.el.classList.remove('mk-flash'); void p.el.offsetWidth; p.el.classList.add('mk-flash'); };
+  return { marks: () => structuredClone(st.marks), isDirty: () => st.dirty, clean: () => { st.dirty = false; }, exportPdf, notes: () => exportNotes, name, doc, goTo };
 }
 
 // A text box drawn by the browser at 4x (so Thai vowels and tone marks are placed correctly), as PNG bytes, its size

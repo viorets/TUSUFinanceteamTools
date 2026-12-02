@@ -743,10 +743,10 @@
     <!-- TOOL 3-5 LOGIC: PDF EDITING (editor module from TUSUFinanceFeedback), EXCEL and WORD EDITING (prototypes) -->
     <script type="module">
         // Shared and small: loaded with the page. Each tool's own code loads the first time the tool is shown (TOOLS below).
-        import { actionMenu, helpPop, noticeBox, toast, openCard, progress } from './js/view-tools.js';
+        import { actionMenu, helpPop, noticeBox, toast, openCard, progress, findingsPanel, iconBtn, BI } from './js/view-tools.js';
         import { markSaved } from './js/ribbon.js';
         import { viewControls } from './js/themes.js';
-        import { jszip } from './js/libs.js';
+        import { jszip, xlsx } from './js/libs.js';
         import { openPalette } from './js/palette.js'; // small; loaded with the page so Ctrl/⌘+K opens at once and no typed letter is lost
         viewControls(document.getElementById('modePick'), document.getElementById('chartPick'), document.getElementById('wholeSite'));
         // The folded "Appearance and colours" row shows the chart colours in use (a copy of the picker's own strip).
@@ -789,6 +789,7 @@
                 editor = await openPdfEditor($('pdfEditor'), { bytes, name: f.name, draft, onStatus: status });
                 status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
                 barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: PDF_FORMATS, tips: TIPS.pdf });
+                addCheckButton();
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
                 else fontCaution(editor.doc, f.name).catch((err) => console.warn('font check', err));
             } catch (err) { editor = null; status(err.message); console.error(err); }
@@ -820,10 +821,13 @@
         // Download as: the marked PDF, or the PDF's text (js/pdf-text.js) as Markdown or Word, or opened in the
         // Markdown editor. The text comes from what the PDF holds, not from the marks.
         const PDF_FORMATS = [['pdf', 'Marked PDF (.pdf)', 'The PDF with your marks'], ['docx', 'Word (.docx)', 'The text with headings, lists and tables'],
-            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download']];
+            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download']];
         const range = (ns) => ns.reduce((out, n) => { const r = out.at(-1); if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); return out; }, []).map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
-        async function pdfText(fmt) {
-            const base = fileName.replace(/\.pdf$/i, '');
+        // The PDF's text as blocks (js/pdf-text.js), read once per opened file: marks do not change it, so Download as and
+        // the Number check share it. Returns { r, notes }.
+        const textRead = new WeakMap();
+        async function readPdf(stopped = 'Stopped. Nothing was downloaded.') {
+            const doc = editor.doc; if (textRead.has(doc)) return textRead.get(doc);
             // Pages with damaged Thai are first read with the exact text the PDF keeps for it (ActualText, read with
             // pdf-lib, which the editor has loaded); scanned pages and pages still damaged are read by OCR (models load
             // the first time, about 4 MB).
@@ -832,7 +836,7 @@
             // room from the page and shows in full screen too (antislop audit 003 #1, #2). Cancel stops before the next page.
             const mk = document.querySelector('#pdfEditor .mk') || $('pdfEditor');
             let ph = mk.querySelector(':scope > .vt-prog-float'); if (!ph) { ph = document.createElement('div'); ph.className = 'vt-prog-float'; mk.append(ph); }
-            const bar = progress(ph, { label: 'Reading the PDF\'s text', onCancel: () => status('Stopped. Nothing was downloaded.') });
+            const bar = progress(ph, { label: 'Reading the PDF\'s text', onCancel: () => status(stopped) });
             let at = [0, 0];
             const say = (t, n = at[0], all = at[1]) => { at = [n, all]; bar.set(n, all, t); };
             const stop = () => { if (bar.signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
@@ -847,7 +851,6 @@
                 });
                 stop();
             } finally { bar.done(); }
-            const text = blocksToMd(r.blocks);
             const notes = [];
             if (r.repaired.length) notes.push(`Thai on page${r.repaired.length > 1 ? 's' : ''} ${range(r.repaired)} put right from the text the PDF keeps for it (exact, not OCR)`);
             if (r.ocred.length) notes.push(`page${r.ocred.length > 1 ? 's' : ''} ${range(r.ocred)} ${r.ocred.length > 1 ? 'were' : 'was'} read by OCR (${r.scanned.length ? 'scanned' : ''}${r.scanned.length && r.damaged.length ? ' or ' : ''}${r.damaged.length ? 'Thai text in the PDF damaged' : ''}): check names and figures there`);
@@ -858,6 +861,14 @@
             }
             if (ocrFixed) notes.push(`OCR words put right from the Thai word list: ${ocrFixed}`);
             if (ocrCheck.length) notes.push(`OCR words to check: ${ocrCheck.slice(0, 8).join(', ')}${ocrCheck.length > 8 ? ` and ${ocrCheck.length - 8} more` : ''}`);
+            const out = { r, notes }; textRead.set(doc, out); return out;
+        }
+        // A table block's cells as text, row by row.
+        const cellRows = (b) => b.rows.map((row) => row.map((runs) => (runs || []).map((x) => x.t).join('').replace(/[ \t]+/g, ' ').trim()));
+        async function pdfText(fmt) {
+            const base = fileName.replace(/\.pdf$/i, '');
+            const { r, notes } = await readPdf();
+            const text = blocksToMd(r.blocks);
             if (!r.blocks.length) { status(`No text found in ${fileName}${notes.length ? `: ${notes.join('; ')}` : ''}.`); return; }
             const tables = r.blocks.filter((b) => b.type === 'table').length;
             const done = `${r.pages} page${r.pages > 1 ? 's' : ''}${tables ? `, ${tables} table${tables > 1 ? 's' : ''}` : ''}`;
@@ -866,6 +877,15 @@
                 const out = await blocksToDocx(r.blocks, { JSZip: await zipLib(), font: r.font, size: r.size, page: r.page, title: base });
                 download(out, `${base}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
                 status(`${base}.docx downloaded (${done}${r.font ? `, font ${r.font}` : ''})${tail}`); return;
+            }
+            if (fmt === 'xlsx') { // js/tables-xlsx.js: one sheet per table, named by its page ("p3 table 1")
+                const tbs = r.blocks.filter((b) => b.type === 'table');
+                if (!tbs.length) { status(`No tables found in ${fileName}${tail}`); return; }
+                const [XLSX, { tablesToXlsx }] = await Promise.all([xlsx(), import('./js/tables-xlsx.js')]);
+                const per = {};
+                const out = tablesToXlsx(XLSX, tbs.map((b) => { per[b.pg] = (per[b.pg] || 0) + 1; return { name: `p${b.pg} table ${per[b.pg]}`, rows: cellRows(b) }; }));
+                download(out, `${base} (tables).xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                status(`${base} (tables).xlsx downloaded (${tbs.length} table${tbs.length > 1 ? 's' : ''}, one sheet each)${tail}`); return;
             }
             if (fmt === 'mdedit') { if ((await startTool('mdTool')).open(`${base}.md`, text, `${base}.md from the PDF (${done})${tail}`)) { switchTab('mdTool', document.querySelector('[aria-controls="mdTool"]')); status(`Opened in the Markdown editor (${done})${tail}`); } return; }
             download(new TextEncoder().encode(text), `${base}.md`, 'text/markdown;charset=utf-8');
@@ -892,10 +912,68 @@
             finally { pdfBusy = false; }
         }
 
+        // Number check (js/number-check.js): a panel at the right of the PDF editor. Totals in each table are added up
+        // again, amounts in Thai words are compared with their figures, and every figure can be copied, page by page.
+        // A finding scrolls to its page. Opened by the "Check numbers" button beside Download.
+        const CHECK_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M4 12h6M4 18h9"/><path d="m14 15 2.5 2.5L21 12"/><path d="M17 4v5M14.5 6.5h5"/></svg>';
+        const fig = (n) => n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const short = (t, n = 48) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+        function addCheckButton() {
+            const mk = document.querySelector('#pdfEditor .mk'); const help = mk?.querySelector('#mk-help');
+            if (!help || mk.querySelector('#mk-check')) return;
+            help.insertAdjacentHTML('beforebegin', iconBtn('mk-check', 'Check numbers: totals and amounts in words', CHECK_IC));
+            const b = mk.querySelector('#mk-check'); b.setAttribute('aria-expanded', 'false'); b.onclick = () => numberCheck(b);
+        }
+        async function numberCheck(btn) {
+            const mk = document.querySelector('#pdfEditor .mk'); if (!mk || !editor) return;
+            let side = mk.querySelector(':scope > .nc-side');
+            if (side && !side.hidden) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+            if (pdfBusy) return;
+            if (!side) {
+                side = document.createElement('aside'); side.className = 'nc-side'; side.id = 'mk-numcheck'; side.setAttribute('aria-label', 'Number check');
+                side.innerHTML = `<div class="nc-head"><button type="button" class="nc-copy" disabled>Copy every figure</button><button type="button" class="nc-x" title="Close" aria-label="Close the number check">${BI.close}</button></div><div class="nc-body"></div>`;
+                mk.append(side); btn.setAttribute('aria-controls', side.id);
+                const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
+                side.querySelector('.nc-x').onclick = close;
+                side.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+            }
+            side.style.top = `${Math.max(8, (mk.querySelector('.mk-bar')?.getBoundingClientRect().bottom || 0) - mk.getBoundingClientRect().top + 8)}px`;
+            side.hidden = false; btn.setAttribute('aria-expanded', 'true');
+            const panel = findingsPanel(side.querySelector('.nc-body'), { title: 'Number check', empty: 'Every total adds up, and every amount in words matches its figure.', onPick: (it) => editor.goTo(it.page) });
+            const copy = side.querySelector('.nc-copy'); copy.disabled = true; copy.textContent = 'Copy every figure';
+            pdfBusy = true; let res;
+            try { res = await readPdf('Stopped. Nothing was checked.'); }
+            catch (err) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (err?.name === 'AbortError') status('Stopped. Nothing was checked.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } return; }
+            finally { pdfBusy = false; }
+            const { r } = res;
+            const { checkTable, checkWords, figureList } = await import('./js/number-check.js');
+            const ocr = new Set(r.ocred); const byOcr = (n) => (ocr.has(n) ? ' · read by OCR, check by eye' : '');
+            const items = []; const per = {};
+            const tbs = r.blocks.filter((b) => b.type === 'table');
+            tbs.forEach((b) => {
+                per[b.pg] = (per[b.pg] || 0) + 1; const k = per[b.pg];
+                checkTable(cellRows(b)).forEach((f) => items.push({ kind: f.rounding ? 'warn' : 'error', group: `Page ${b.pg}`, page: b.pg,
+                    text: `${f.label ? `“${short(f.label)}”` : `Row ${f.r + 1}`}: ${fig(f.written)}, but the figures ${f.dir === 'col' ? 'above' : 'to its left'} add up to ${fig(f.expected)}`,
+                    detail: `Table ${k}, ${f.dir === 'col' ? `column ${f.c + 1}` : `row ${f.r + 1}`} · difference ${fig(f.diff)}${f.rounding ? ' · may be rounding' : ''}${byOcr(b.pg)}` }));
+            });
+            r.texts.forEach((t, i) => checkWords(t).forEach((w) => items.push({ kind: w.value == null ? 'warn' : 'error', group: `Page ${i + 1}`, page: i + 1,
+                text: w.value == null ? `${w.figure}: the amount in words could not be read as a number` : `${w.figure} in figures, but ${fig(w.value)} in words`,
+                detail: `${short(w.words, 70)}${byOcr(i + 1)}` })));
+            r.ocred.forEach((n) => items.push({ kind: 'info', group: `Page ${n}`, page: n, text: 'Read by OCR: check the figures by eye', detail: 'This page is a picture, or its Thai text is damaged, so its figures were read from the picture and a digit can be misread.' }));
+            items.sort((a, b) => a.page - b.page);
+            const figs = r.texts.flatMap((t, i) => figureList(t).map((f) => `${i + 1}\t${f}`));
+            panel.set(items, tbs.length ? `${tbs.length} table${tbs.length > 1 ? 's' : ''} on ${r.pages} page${r.pages > 1 ? 's' : ''} checked.` : `No tables found on ${r.pages} page${r.pages > 1 ? 's' : ''}; amounts in words were checked.`);
+            copy.textContent = `Copy every figure (${figs.length.toLocaleString()})`; copy.disabled = !figs.length;
+            copy.onclick = async () => {
+                try { await navigator.clipboard.writeText(`Page\tFigure\n${figs.join('\n')}`); status(`${figs.length.toLocaleString()} figures copied, one per line with its page number. Paste them into Excel.`); }
+                catch { status('The figures could not be copied: this browser did not allow it.'); }
+            };
+        }
+
         // An editor's file actions, wherever they sit: the File tab (Open…, Save draft, Download) and the quick icons
         // beside zoom (which also work in full screen). `more` lists download formats, shown as a menu. A saved
         // draft shows its time beside Save draft.
-        const TIPS = {pdf: "<ul><li>Tools: <b>Edit text</b> (click a paragraph of the PDF and type over it; the old words are removed from the downloaded PDF, so search finds only the new text), text box, highlight text, draw, line, arrow, rectangle. Hold <kbd>Shift</kbd> for straight lines and squares.</li><li>Select a mark to move it, change its width or colour, or delete it.</li><li>In a text box: <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> highlight; <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜.</li><li>Zoom with <kbd>Ctrl</kbd> + mouse wheel, a pinch, or − / +. Undo <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li><li><b>Download as</b> gives the marked PDF, or the PDF's own text as Word (.docx) or Markdown, with headings, lists and tables. <b>Open in Markdown editor</b> lets you check and edit it first. Scanned pages, and pages whose Thai is damaged inside the PDF, are read by OCR on this device (the Thai OCR models, about 20 MB, load the first time).</li><li>Files up to 100 MB (over 12 MB can be slow on iPad: save a draft often). Drafts stay on this device; the original file is never changed.</li></ul>", xlsx: "<ul><li>Click a cell and type; <kbd>F2</kbd> or a double-click edits it. <kbd>Enter</kbd> / <kbd>Tab</kbd> / arrows move, <kbd>Esc</kbd> cancels.</li><li>Drag or <kbd>Shift</kbd>+click to select a range; <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> work with Excel and Google Sheets.</li><li>Drag the small square at the corner to fill a series. The Name Box jumps to an address such as B12.</li><li>Formulas calculate live; Formulas tab lists the functions. Sheets are tabs at the bottom.</li><li>Download as gives the workbook, or this sheet as CSV UTF-8, TSV, Unicode text, JSON or HTML. Charts, images and pivot tables are not kept.</li></ul>", docx: "<ul><li>Edit the page as in Word. <kbd>Enter</kbd> starts a paragraph, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break; in a list <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level.</li><li><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>; <kbd>Ctrl</kbd>+<kbd>F</kbd> find, <kbd>Ctrl</kbd>+<kbd>H</kbd> replace.</li><li>Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser.</li><li>Insert draws text boxes, lines, arrows, rectangles and pen strokes, saved as Word drawings.</li><li>The document is shown in pages. Double-click a header or footer (or Insert &gt; Header &amp; footer) to type in it; <kbd>Esc</kbd> goes back to the text.</li><li>Insert &gt; Page numbers: format (1, i, I, a, ๑…), text before, the total, the first number, and the page to start and stop on. Word works the numbers out when it opens the file.</li></ul>"};
+        const TIPS = {pdf: "<ul><li>Tools: <b>Edit text</b> (click a paragraph of the PDF and type over it; the old words are removed from the downloaded PDF, so search finds only the new text), text box, highlight text, draw, line, arrow, rectangle. Hold <kbd>Shift</kbd> for straight lines and squares.</li><li>Select a mark to move it, change its width or colour, or delete it.</li><li>In a text box: <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> highlight; <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜.</li><li>Zoom with <kbd>Ctrl</kbd> + mouse wheel, a pinch, or − / +. Undo <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li><li><b>Download as</b> gives the marked PDF, or the PDF's own text as Word (.docx) or Markdown, with headings, lists and tables, or its tables as Excel (.xlsx), one sheet each. <b>Open in Markdown editor</b> lets you check and edit it first. Scanned pages, and pages whose Thai is damaged inside the PDF, are read by OCR on this device (the Thai OCR models, about 20 MB, load the first time).</li><li><b>Check numbers</b> adds up every total in the tables again and compares amounts in Thai words with their figures; click a finding to go to its page.</li><li>Files up to 100 MB (over 12 MB can be slow on iPad: save a draft often). Drafts stay on this device; the original file is never changed.</li></ul>", xlsx: "<ul><li>Click a cell and type; <kbd>F2</kbd> or a double-click edits it. <kbd>Enter</kbd> / <kbd>Tab</kbd> / arrows move, <kbd>Esc</kbd> cancels.</li><li>Drag or <kbd>Shift</kbd>+click to select a range; <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> work with Excel and Google Sheets.</li><li>Drag the small square at the corner to fill a series. The Name Box jumps to an address such as B12.</li><li>Formulas calculate live; Formulas tab lists the functions. Sheets are tabs at the bottom.</li><li>Download as gives the workbook, or this sheet as CSV UTF-8, TSV, Unicode text, JSON or HTML. Charts, images and pivot tables are not kept.</li></ul>", docx: "<ul><li>Edit the page as in Word. <kbd>Enter</kbd> starts a paragraph, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break; in a list <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level.</li><li><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>; <kbd>Ctrl</kbd>+<kbd>F</kbd> find, <kbd>Ctrl</kbd>+<kbd>H</kbd> replace.</li><li>Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser.</li><li>Insert draws text boxes, lines, arrows, rectangles and pen strokes, saved as Word drawings.</li><li>The document is shown in pages. Double-click a header or footer (or Insert &gt; Header &amp; footer) to type in it; <kbd>Esc</kbd> goes back to the text.</li><li>Insert &gt; Page numbers: format (1, i, I, a, ๑…), text before, the total, the first number, and the page to start and stop on. Word works the numbers out when it opens the file.</li></ul>"};
         function barActions(root, p, { open, draft, download: dl, more = null, tips = '' }) {
             const on = (id, fn) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = fn; };
             const h = root.querySelector(`#${p}-help`); if (h && tips) helpPop(h, tips);

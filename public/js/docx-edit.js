@@ -11,7 +11,7 @@ import { cssZoom, floatBar, fullScreen, pageNav, viewBar } from './view-tools.js
 import { fileTab, ribbon, RI, setPressed } from './ribbon.js';
 import { pairHex } from './hex-color.js';
 import { arrowize, exec } from './rich-text.js';
-import { jszip } from './libs.js';
+import { jszip, xlsx } from './libs.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -401,7 +401,7 @@ export async function openDocxEditor(root, bytes) {
     ] },
     { tab: 'Find & export', groups: [
       { label: 'Find', items: [{ btn: 'de-find', icon: RI.find, title: 'Find and replace (Ctrl+F / Ctrl+H)', text: 'Find & replace' }] },
-      { label: 'Export', items: [{ btn: 'de-x-pdf', icon: RI.pdf, title: 'Export PDF (print to PDF)' }, { btn: 'de-x-txt', icon: RI.txt, title: 'Export plain text (.txt)' }, { btn: 'de-x-md', icon: RI.md, title: 'Export Markdown (.md)' }, { btn: 'de-x-html', icon: RI.html, title: 'Export web page (.html)' }] },
+      { label: 'Export', items: [{ btn: 'de-x-pdf', icon: RI.pdf, title: 'Export PDF (print to PDF)' }, { btn: 'de-x-txt', icon: RI.txt, title: 'Export plain text (.txt)' }, { btn: 'de-x-md', icon: RI.md, title: 'Export Markdown (.md)' }, { btn: 'de-x-html', icon: RI.html, title: 'Export web page (.html)' }, { btn: 'de-x-xlsx', icon: RI.xlsx, title: 'Export the tables to Excel (.xlsx), one sheet each' }] },
     ] },
   ];
   root.innerHTML = `<div class="oe de"><div class="oe-bar de-bar"><div class="de-top"></div>
@@ -914,6 +914,21 @@ export async function openDocxEditor(root, bytes) {
   const docHtml = () => { paginate(0); try { return docHtml0(); } finally { paginate(); } };
   const docHtml0 = () => `<!doctype html><html><head><meta charset="utf-8"><title>${baseName()}</title><style>body{margin:0;background:#fff}.de-page{margin:0 auto;box-sizing:border-box;color:#000;line-height:1.2}.de-p{white-space:pre-wrap;min-height:1.2em;position:relative}.de-li::before{content:attr(data-marker);position:absolute;left:calc(-1*var(--hang,18pt))}.de-tbl{border-collapse:separate;border-spacing:0}.de-tbl.de-borders td{border:solid #000;border-width:0 1px 1px 0}.de-tbl.de-borders tr:first-child>td{border-top-width:1px}.de-tbl.de-borders td:first-child{border-left-width:1px}.de-tbl.de-borders tr.de-pgtop>td{border-top-width:1px}.de-tbl td{padding:0 7px;vertical-align:top}.de-keep{display:none}.de-pf{background:#fff}.de-hfbox{color:#000;line-height:1.2}.de-hfbox:empty{display:none}.de-page{background:none!important;box-shadow:none!important}@page{size:${pgW / 1440}in ${pgH / 1440}in;margin:0}</style></head><body>${(() => { const c = sheet.cloneNode(true); c.querySelector('.de-page').removeAttribute('contenteditable'); c.querySelectorAll('.de-changed').forEach((x) => x.classList.remove('de-changed')); c.style.zoom = ''; return c.innerHTML; })()}</body></html>`;
   $('#de-x-html').onclick = () => exportFile(docHtml(), 'html', 'text/html');
+  // Tables to Excel (js/tables-xlsx.js): each table of the document as it is now, edits included, on a sheet of its
+  // own. A merged cell's text goes in its first cell; figures become numbers. A table inside a cell is left out.
+  $('#de-x-xlsx').onclick = async () => {
+    const tbls = [...page.querySelectorAll('table.de-tbl')].filter((t) => !t.parentElement.closest('table.de-tbl'));
+    if (!tbls.length) { status('This document has no tables.'); return; }
+    const rowsOf = (t) => [...t.rows].map((tr) => [...tr.cells].flatMap((td) => {
+      const text = td.classList.contains('de-vcont') ? '' : [...td.querySelectorAll(':scope > .de-p')].map(plainText).join('\n');
+      return [text, ...Array(Math.max(0, td.colSpan - 1)).fill('')];
+    }));
+    try {
+      const [XLSX, { tablesToXlsx }] = await Promise.all([xlsx(), import('./tables-xlsx.js')]);
+      exportFile(tablesToXlsx(XLSX, tbls.map((t, i) => ({ name: `table ${i + 1}`, rows: rowsOf(t) }))), 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      status(`${baseName()}.xlsx downloaded (${tbls.length} table${tbls.length > 1 ? 's' : ''}, one sheet each)`);
+    } catch (err) { status(err.message); console.error(err); }
+  };
   $('#de-x-pdf').onclick = () => {
     const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.append(f);
     f.srcdoc = docHtml(); f.onload = () => { setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }, 300); };

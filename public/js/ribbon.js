@@ -47,6 +47,7 @@ export const RI = {
   saveAs: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13l3 3 3-3"/>'),
   pdf: '<span style="font:700 10px system-ui">PDF</span>', txt: '<span style="font:700 10px system-ui">TXT</span>',
   md: '<span style="font:700 10px system-ui">MD</span>', html: '<span style="font:700 9px system-ui">HTML</span>',
+  xlsx: '<span style="font:700 9px system-ui">XLSX</span>',
 };
 
 // spec: [{ tab: 'Home', groups: [{ label: 'Font', items: [item, …] }] }]. item:

@@ -412,6 +412,7 @@ function minus(a, b) { const left = [...b]; return a.filter((x) => { const i = l
 // Options: onPage(n, of) progress. PDFLib (window.PDFLib, optional): pages whose Thai looks damaged are first read
 // again with their ActualText (actualTextContent), which is the exact text; ocr(page) -> text items (optional): pages
 // that are scanned or still damaged are then read by OCR; onOcr(k, of, pageNumber) reports progress.
+// Each block has pg, the page it starts on; texts: each page's text (running headers and footers left out).
 // Returns also repaired: the page numbers whose text came from ActualText; figureCheck: [{ page, missing, extra }]
 // for OCR'd pages whose figures differ from the PDF's own text (missing: in the PDF, not read by OCR; extra: the
 // other way round).
@@ -470,6 +471,8 @@ export async function pdfToBlocks(doc, { onPage = () => {}, ocr = null, onOcr = 
       || (pages.length >= 3 && spots.get(spot(l)) >= Math.max(3, pages.length / 2) && alone(p, l)))));
   });
 
+  const texts = pages.map(pageText); // each page's text without running headers and footers (Number check)
+
   // Body size: the size most characters use. Larger sizes become heading levels 1–3.
   const bySize = new Map();
   pages.forEach((p) => p.lines.forEach((l) => { const s = Math.round(l.size * 2) / 2; bySize.set(s, (bySize.get(s) || 0) + l.text.length); }));
@@ -508,7 +511,8 @@ export async function pdfToBlocks(doc, { onPage = () => {}, ocr = null, onOcr = 
       // The next line belongs to the row above when it follows at normal line spacing and either the row's last line
       // ran to the margin in words (a cell wrapped; numbers at the margin are a new row of figures), or it is one
       // piece that starts under one of the row's cells.
-      const wrapped = row && row.last.cells.some((c) => c.x2 >= right - l.size * 2 && /[\p{L}\p{M}]$/u.test(c.text));
+      // (a line with as many pieces as the row is a row of its own: a header ending at the margin is not a wrapped cell)
+      const wrapped = row && l.cells.length < row.cells.length && row.last.cells.some((c) => c.x2 >= right - l.size * 2 && /[\p{L}\p{M}]$/u.test(c.text));
       const under = row && l.cells.length === 1 && (l.x > row.cells[0].x2 || row.cells.some((c) => Math.abs(c.x - l.x) < 3));
       if (row && gap < lead * 1.3 && (wrapped || under)) {
         l.cells.forEach((part) => {
@@ -561,6 +565,7 @@ export async function pdfToBlocks(doc, { onPage = () => {}, ocr = null, onOcr = 
       cur.runs = joinRuns(cur.runs, runs); cur.lines = (cur.lines || 1) + 1; if (cur.type === 'li') cur.cont ??= l.x; // where its wrapped lines go
     });
     close(); closeTable(); flushGrids(-Infinity);
+    for (let i = first; i < blocks.length; i++) blocks[i].pg ??= pi + 1; // the page a block starts on (Number check)
     const lastB = blocks.at(-1);
     carry = lastB?.type === 'p' && !/[.!?:。]\s*$/.test(lastB.runs.map((r) => r.t).join('')) ? lastB : null;
   }
@@ -583,7 +588,7 @@ export async function pdfToBlocks(doc, { onPage = () => {}, ocr = null, onOcr = 
   blocks.forEach((b) => (b.rows ? b.rows.flat() : [b.runs]).forEach((rs) => rs.forEach((r) => { r.t = r.t.replace(LOST_AM, (w) => AM_WORDS[w]); })));
   const fam = {}; pages.forEach((p) => Object.entries(p.fonts).forEach(([k, v]) => { fam[k] = (fam[k] || 0) + v; }));
   const font = Object.entries(fam).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
-  return { blocks, pages: pages.length, scanned, damaged, ocred, repaired, figureCheck, font, size: body, page: { w: pages[0]?.width || 595, h: pages[0]?.height || 842 } };
+  return { blocks, texts, pages: pages.length, scanned, damaged, ocred, repaired, figureCheck, font, size: body, page: { w: pages[0]?.width || 595, h: pages[0]?.height || 842 } };
 }
 
 // Runs with "\n" -> one runs list per line.
