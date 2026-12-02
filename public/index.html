@@ -926,21 +926,21 @@
         }
         async function numberCheck(btn) {
             const mk = document.querySelector('#pdfEditor .mk'); if (!mk || !editor) return;
-            let side = mk.querySelector(':scope > .nc-side');
+            let side = mk.querySelector(':scope > .vt-side');
             if (side && !side.hidden) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
             if (pdfBusy) return;
             if (!side) {
-                side = document.createElement('aside'); side.className = 'nc-side'; side.id = 'mk-numcheck'; side.setAttribute('aria-label', 'Number check');
-                side.innerHTML = `<div class="nc-head"><button type="button" class="nc-copy" disabled>Copy every figure</button><button type="button" class="nc-x" title="Close" aria-label="Close the number check">${BI.close}</button></div><div class="nc-body"></div>`;
+                side = document.createElement('aside'); side.className = 'vt-side'; side.id = 'mk-numcheck'; side.setAttribute('aria-label', 'Number check');
+                side.innerHTML = `<div class="vt-side-head"><button type="button" class="vt-side-btn" disabled>Copy every figure</button><button type="button" class="vt-side-x" title="Close" aria-label="Close the number check">${BI.close}</button></div><div class="vt-side-body"></div>`;
                 mk.append(side); btn.setAttribute('aria-controls', side.id);
                 const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
-                side.querySelector('.nc-x').onclick = close;
+                side.querySelector('.vt-side-x').onclick = close;
                 side.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
             }
             side.style.top = `${Math.max(8, (mk.querySelector('.mk-bar')?.getBoundingClientRect().bottom || 0) - mk.getBoundingClientRect().top + 8)}px`;
             side.hidden = false; btn.setAttribute('aria-expanded', 'true');
-            const panel = findingsPanel(side.querySelector('.nc-body'), { title: 'Number check', empty: 'Every total adds up, and every amount in words matches its figure.', onPick: (it) => editor.goTo(it.page) });
-            const copy = side.querySelector('.nc-copy'); copy.disabled = true; copy.textContent = 'Copy every figure';
+            const panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Number check', empty: 'Every total adds up, and every amount in words matches its figure.', onPick: (it) => editor.goTo(it.page) });
+            const copy = side.querySelector('.vt-side-btn'); copy.disabled = true; copy.textContent = 'Copy every figure';
             pdfBusy = true; let res;
             try { res = await readPdf('Stopped. Nothing was checked.'); }
             catch (err) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (err?.name === 'AbortError') status('Stopped. Nothing was checked.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } return; }

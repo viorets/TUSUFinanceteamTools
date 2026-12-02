@@ -48,6 +48,9 @@ export const RI = {
   pdf: '<span style="font:700 10px system-ui">PDF</span>', txt: '<span style="font:700 10px system-ui">TXT</span>',
   md: '<span style="font:700 10px system-ui">MD</span>', html: '<span style="font:700 9px system-ui">HTML</span>',
   xlsx: '<span style="font:700 9px system-ui">XLSX</span>',
+  check: svg('<path d="M4 6h9M4 12h6M4 18h9"/><path d="m14 15 2.5 2.5L21 12"/>'),
+  showF: '<span style="font:italic 700 12px Georgia,serif">=f</span>',
+  trace: svg('<rect x="3" y="4" width="6" height="5" rx="1"/><rect x="3" y="15" width="6" height="5" rx="1"/><rect x="15" y="9.5" width="6" height="5" rx="1"/><path d="M9 6.5c3 0 3 5.5 6 5.5M9 17.5c3 0 3-5.5 6-5.5"/>'),
 };
 
 // spec: [{ tab: 'Home', groups: [{ label: 'Font', items: [item, …] }] }]. item:

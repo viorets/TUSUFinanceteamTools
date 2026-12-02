@@ -4,7 +4,7 @@
 // HyperFormula (GPL-3.0) calculates formulas live. Charts, images and pivot tables are not kept (ExcelJS drops them).
 // On a protected sheet, locked cells stay read-only, and relock() (xlsx-relock.js) copies the original protection back.
 import { relock } from './xlsx-relock.js';
-import { cssZoom, floatBar, fullScreen, viewBar } from './view-tools.js';
+import { cssZoom, findingsPanel, floatBar, fullScreen, viewBar, BI } from './view-tools.js';
 import { fileTab, ribbon, RI, setPressed } from './ribbon.js';
 import { pairHex } from './hex-color.js';
 import { THEMES, currentTheme } from './themes.js';
@@ -68,6 +68,16 @@ export async function openXlsxEditor(root, bytes) {
     } catch (e) { hf = null; console.warn('Live calculation is off:', e); }
   }
   await buildHF();
+  // Results saved in the file that differ from what the formulas calculate, as the file was opened (Formulas > Check).
+  // Taken now, before any edit changes the inputs.
+  const staleAtOpen = new Map();
+  if (hf) wb.worksheets.forEach((s) => s.eachRow({ includeEmpty: false }, (row) => row.eachCell({ includeEmpty: false }, (c) => {
+    if (!c.formula || c.result == null || (typeof c.result === 'object' && !(c.result instanceof Date))) return;
+    const v = hf.getCellValue({ sheet: sheetId.get(s), row: c.row - 1, col: c.col - 1 });
+    if (v == null || typeof v === 'object') return; // an error or a function HyperFormula does not know: not compared
+    const saved = c.result instanceof Date ? null : c.result;
+    if (saved != null && saved !== v && !(typeof saved === 'number' && typeof v === 'number' && Math.abs(saved - v) <= 1e-9 * Math.max(1, Math.abs(v)))) staleAtOpen.set(`${s.name}!${c.row}:${c.col}`, { formula: c.formula, saved });
+  })));
   function result(ws, cell) {
     if (!hf || !cell.formula) return cell.result;
     const v = hf.getCellValue({ sheet: sheetId.get(ws), row: cell.row - 1, col: cell.col - 1 });
@@ -119,6 +129,8 @@ export async function openXlsxEditor(root, bytes) {
     ] },
     { tab: 'Formulas', groups: [
       { label: 'Functions', items: [{ btn: 'xe-fnlist', icon: RI.fx, title: 'Insert function', text: 'Insert function' }, { btn: 'xe-autosum', icon: RI.sum, title: 'AutoSum', text: 'AutoSum' }] },
+      { label: 'Check', items: [{ btn: 'xe-check', icon: RI.check, title: 'Check the workbook: formula errors, numbers stored as text, formulas out of line, SUM ranges one cell short, saved results that differ, hidden rows and sheets, links to other files', text: 'Check' },
+        { btn: 'xe-showf', icon: RI.showF, title: 'Show formulas in the cells instead of their results', text: 'Show formulas', toggle: true }, { btn: 'xe-trace', icon: RI.trace, title: 'Trace: outline the cells the selected formula reads', text: 'Trace', toggle: true }] },
     ] },
     { tab: 'Data', groups: [
       { label: 'Sort & filter', items: [{ btn: 'xe-sortaz', icon: RI.sortAZ, title: 'Sort A to Z (smallest first)' }, { btn: 'xe-sortza', icon: RI.sortZA, title: 'Sort Z to A (largest first)' },
@@ -233,7 +245,7 @@ export async function openXlsxEditor(root, bytes) {
     const prot = !!ws.sheetProtection?.sheet; const filt = v.filter;
     const one = (r, c, w, h) => {
       const cell = ws.findCell(r, c); const val = cell ? valueOf(ws, cell) : null;
-      const text = cell ? shownText(cell, val) : '';
+      const text = cell ? (showF && cell.formula ? `=${cell.formula}` : shownText(cell, val)) : '';
       const cls = ['xc'];
       const inSel = r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2;
       if (inSel) { cls.push('sel'); if (r === s.r1) cls.push('et'); if (r === s.r2) cls.push('eb'); if (c === s.c1) cls.push('el'); if (c === s.c2) cls.push('er'); }
@@ -309,7 +321,7 @@ export async function openXlsxEditor(root, bytes) {
     $('#xe-bg').value = cell.fill?.type === 'pattern' && cell.fill.pattern !== 'none' ? hexOf(cell.fill.fgColor, theme) || '#ffffff' : '#ffffff'; syncBg();
     $('#xe-undo').disabled = !hist.undo.length; $('#xe-redo').disabled = !hist.redo.length;
     root.querySelectorAll('.xe-tab').forEach((t) => t.setAttribute('aria-selected', String(wb.worksheets[+t.dataset.i] === ws)));
-    showStatus();
+    showStatus(); if (trace && !editing) traceNote();
   }
   function showStatus() {
     const el = $('#xe-status'); if (!geo) return;
@@ -444,14 +456,97 @@ export async function openXlsxEditor(root, bytes) {
   }
   function drawRefs() {
     canvas.querySelectorAll('.xe-refbox').forEach((e) => e.remove());
-    if (!editing) return;
-    formulaRefs(edEl.value).forEach((ref, i) => {
+    const refs = editing ? formulaRefs(edEl.value) : trace ? traced().here : [];
+    refs.forEach((ref, i) => {
       const a = cellBox(ref.r1, ref.c1); const { colX, rowY } = geo;
       const box1 = document.createElement('div'); box1.className = 'xe-refbox';
       Object.assign(box1.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${colX[ref.c2 + 1] - colX[ref.c1]}px`, height: `${rowY[ref.r2 + 1] - rowY[ref.r1]}px`, borderColor: REF_COLORS[i % REF_COLORS.length], background: `${REF_COLORS[i % REF_COLORS.length]}14` });
       a.area.append(box1);
     });
   }
+
+  // ---------- Formulas > Check, Show formulas, Trace ----------
+  let showF = false; let trace = false;
+  // Trace: the cells the active cell's formula reads (HyperFormula's precedents; the formula's own references when
+  // live calculation is off). here: ranges on this sheet, drawn as boxes; elsewhere: other sheets, named in the status.
+  function traced() {
+    const cell = ws.findCell(vs().sel.r, vs().sel.c); const out = { here: [], elsewhere: [] };
+    if (!cell?.formula) return out;
+    if (!hf) { out.here = formulaRefs(`=${cell.formula}`); return out; }
+    let list = []; try { list = hf.getCellPrecedents({ sheet: sheetId.get(ws), row: cell.row - 1, col: cell.col - 1 }); } catch { out.here = formulaRefs(`=${cell.formula}`); return out; }
+    const names = new Map([...sheetId].map(([s, id]) => [id, s.name]));
+    list.forEach((p) => {
+      const a = p.start || p; const b = p.end || p;
+      const ref = { r1: a.row + 1, c1: a.col + 1, r2: b.row + 1, c2: b.col + 1 };
+      if (a.sheet === sheetId.get(ws)) out.here.push(ref);
+      else out.elsewhere.push(`${names.get(a.sheet)}!${addr(ref.r1, ref.c1)}${ref.r2 !== ref.r1 || ref.c2 !== ref.c1 ? `:${addr(ref.r2, ref.c2)}` : ''}`);
+    });
+    return out;
+  }
+  const traceNote = () => {
+    if (!trace) return;
+    const cell = ws.findCell(vs().sel.r, vs().sel.c);
+    if (!cell?.formula) { status('Trace: select a cell with a formula to see the cells it reads'); return; }
+    const t = traced(); const n = t.here.length + t.elsewhere.length;
+    status(n ? `Trace: ${addr(cell.row, cell.col)} reads ${t.here.map((r) => (r.r1 === r.r2 && r.c1 === r.c2 ? addr(r.r1, r.c1) : `${addr(r.r1, r.c1)}:${addr(r.r2, r.c2)}`)).concat(t.elsewhere).join(', ')}` : `Trace: ${addr(cell.row, cell.col)} reads no cells`);
+  };
+  $('#xe-showf').onclick = () => { showF = !showF; setPressed(rb, 'xe-showf', showF); paint(); };
+  $('#xe-trace').onclick = () => { trace = !trace; setPressed(rb, 'xe-trace', trace); if (trace) traceNote(); else status('Trace is off'); paint(); };
+
+  // The workbook as xlsx-check.js reads it: every filled cell, its formula, its result now, the hidden rows, columns
+  // and sheets, and the saved results that differed on opening (still the same formula).
+  const plain = (v) => (v && typeof v === 'object' && !(v instanceof Date) ? (v.richText ? v.richText.map((x) => x.text).join('') : v.text ?? v.result ?? null) : v);
+  function checkModel() {
+    return { sheets: wb.worksheets.map((s) => {
+      const cells = []; const hiddenRows = []; const hiddenCols = [];
+      s.eachRow({ includeEmpty: true }, (row, r) => { if (row.hidden) hiddenRows.push(r); });
+      for (let c = 1; c <= s.columnCount; c++) if (s.getColumn(c).hidden) hiddenCols.push(c);
+      s.eachRow({ includeEmpty: false }, (row) => row.eachCell({ includeEmpty: false }, (cell) => {
+        if (cell.isMerged && cell.master !== cell) return;
+        const x = { r: cell.row, c: cell.col };
+        if (cell.formula) {
+          x.formula = cell.formula; x.calc = valueOf(s, cell);
+          const st = staleAtOpen.get(`${s.name}!${cell.row}:${cell.col}`); if (st && st.formula === cell.formula) x.stale = { saved: st.saved };
+        } else { x.value = plain(cell.value); if (cell.value && typeof cell.value === 'object' && cell.value.error) x.calc = { error: cell.value.error }; }
+        cells.push(x);
+      }));
+      return { name: s.name, state: s.state || 'visible', hiddenRows, hiddenCols, cells };
+    }) };
+  }
+  let side = null; let panel = null;
+  async function runCheck() {
+    if (editing) commitEdit();
+    const btn = $('#xe-check');
+    if (!side) {
+      side = document.createElement('aside'); side.className = 'vt-side'; side.id = 'xe-checkside'; side.setAttribute('aria-label', 'Workbook check');
+      side.innerHTML = `<div class="vt-side-head"><button type="button" class="vt-side-btn" id="xe-recheck">Check again</button><button type="button" class="vt-side-x" title="Close" aria-label="Close the check">${BI.close}</button></div><div class="vt-side-body"></div>`;
+      box.append(side); btn.setAttribute('aria-controls', side.id);
+      const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); if (document.activeElement !== btn) grid.focus(); }; // Check sits in a ribbon tab that may be closed now
+      side.querySelector('.vt-side-x').onclick = close;
+      side.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+      side.querySelector('#xe-recheck').onclick = () => runCheck();
+      panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Workbook check', empty: 'No formula errors, numbers stored as text, formulas out of line or short SUM ranges.', onPick: (it) => {
+        const i = wb.worksheets.findIndex((s) => s.name === it.sheet); if (i >= 0 && wb.worksheets[i] !== ws) showSheet(i);
+        select(it.r || 1, it.c || 1);
+        // the cell may sit under the panel: scroll the grid until it is clear of it
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const cellEl = canvas.querySelector('.xc.act'); if (!cellEl || side.hidden) return;
+          const over = cellEl.getBoundingClientRect().right - (side.getBoundingClientRect().left - 16);
+          if (over > 0) { grid.scrollLeft += over; paint(); }
+        }));
+      } });
+    }
+    side.style.top = `${Math.max(8, $('.oe-bar').getBoundingClientRect().bottom - box.getBoundingClientRect().top + 8)}px`;
+    side.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    const { checkWorkbook } = await import('./xlsx-check.js');
+    const items = checkWorkbook(checkModel()).map((f) => ({ ...f, group: f.sheet }));
+    const order = { error: 0, warn: 1, info: 2 };
+    items.sort((a, b) => wb.worksheets.findIndex((s) => s.name === a.sheet) - wb.worksheets.findIndex((s) => s.name === b.sheet) || order[a.kind] - order[b.kind] || a.r - b.r || a.c - b.c);
+    const formulas = checkModel().sheets.reduce((n, s) => n + s.cells.filter((x) => x.formula).length, 0);
+    panel.set(items, `${wb.worksheets.length} sheet${wb.worksheets.length > 1 ? 's' : ''}, ${formulas.toLocaleString()} formula${formulas === 1 ? '' : 's'} checked${hf ? '' : '. Live calculation is off for this file, so saved results are not compared'}.`);
+  }
+  $('#xe-check').setAttribute('aria-expanded', 'false');
+  $('#xe-check').onclick = () => runCheck();
 
   // ---------- function help ----------
   const FN_ALL = (() => { try { return (HF?.getRegisteredFunctionNames?.('enGB') || Object.keys(FN_HELP)).slice().sort(); } catch { return Object.keys(FN_HELP).sort(); } })();
