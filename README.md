@@ -108,6 +108,13 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 - **New text: Edit / Markup** (Home): Edit gives typed text the format of the text before it; Markup gives it the Font colour, written into the file as that run's colour, so reviewers' changes stand out. Headers and footers always keep the file's format. Kept in this browser
 - Only what changed is rewritten: a text-only edit keeps every run's formatting; old `.doc` files are not supported
 
+### Find in files
+- Add files or a whole folder (with its subfolders; Chrome and Edge use their folder picker, other browsers the folder upload), or drop them: PDF, Word (.docx), Excel (.xlsx, .xls, .csv), Markdown and text
+- The files are read one at a time, with progress and Cancel, and kept in memory only while the page is open: PDF page by page (damaged Thai is put right from the PDF's own text; **Also read scans** reads scanned pages by OCR, slowly), Word paragraph by paragraph (tables included), Excel cell by cell (as shown, and the value), Markdown and text line by line
+- Type a word, a phrase or a figure: Thai and Arabic digits, and figures with or without commas, match each other (1,250,000 finds 1250000 and ๑,๒๕๐,๐๐๐, but not 11,250,000). **Match case** is optional
+- Matches are listed by file with the words around them, marked; the list has its own filter. Clicking a match opens the file in its editor at that page, cell (on its sheet), paragraph or line
+- Several mixed files dropped on the Start page offer **Find in these files**
+
 ### Merge PDFs
 - **Add PDFs** (or drop them on the page); each file's pages are added at the end, as page cards with thumbnails. On iPad and narrow windows the pages come first and the file list under them
 - Keep only some pages of a file (**Pages**: `1-3, 5`, `8-`); move a whole file up or down with its pages
@@ -182,6 +189,8 @@ public/js/numbers.js                # number helpers: parseNumber (Thai digits, 
 public/js/number-check.js           # Number check: totals in tables, amounts in words, every figure of a page
 public/js/tables-xlsx.js            # tables to an Excel workbook, one sheet each, figures as numbers (SheetJS)
 public/js/xlsx-check.js             # Excel editor's Check: formula errors, numbers as text, formulas out of line, short SUM ranges, stale results, hidden parts, links
+public/js/find-files.js             # Find in files: reading PDF, Word, Excel, Markdown and text into records; the tool's page
+public/js/find-core.js              # Find in files: the search (digits and commas folded, whole figures only)
 public/js/pdf-ocr.js                # OCR for scanned or damaged pages (OpenThai OCR + onnxruntime-web)
 public/js/pdf-realtext.js           # text boxes as real, shaped Thai text in the PDF; font faces and fallbacks
 public/js/pdf-redact.js             # removes text in given areas from a page's content stream (Edit text)

@@ -621,5 +621,12 @@ export function openMd(root, { download, zip }) {
   return {
     isDirty: () => dirty,
     open(n, text, note) { if (dirty && !confirm('You have unsaved changes in the Markdown editor. Replace them?')) return false; load(n, text, note); return true; },
+    // Find in files: select a line (1-based) in the text and scroll it into view.
+    goTo(line) {
+      const lines = ta.value.split('\n'); const n = Math.max(1, Math.min(lines.length, line));
+      const start = lines.slice(0, n - 1).reduce((s, l) => s + l.length + 1, 0);
+      ta.focus({ preventScroll: true }); ta.setSelectionRange(start, start + lines[n - 1].length);
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 22; ta.scrollTop = Math.max(0, (n - 4) * lh);
+    },
   };
 }

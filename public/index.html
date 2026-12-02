@@ -489,6 +489,8 @@
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="docxTool" onclick="switchTab('docxTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Word editor</span><span class="beta">beta</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="xlsxTool" onclick="switchTab('xlsxTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/></svg><span>Excel editor</span><span class="beta">beta</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mdTool" onclick="switchTab('mdTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M16 9v6M13.5 12.5 16 15l2.5-2.5"/></svg><span>Markdown editor</span></button>
+            <span class="tab-group" aria-hidden="true">Check</span>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="findTool" onclick="switchTab('findTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M8 10.5h5"/></svg><span>Find in files</span></button>
             <span class="tab-group" aria-hidden="true">Batch</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Merge PDFs</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="renameTool" onclick="switchTab('renameTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h9"/><path d="m15.5 18.5 5-5-2-2-5 5-.6 2.6z"/></svg><span>Rename files</span></button>
@@ -673,6 +675,11 @@
     <div id="mdTool" class="tool-view ed-view"></div>
 
     <!-- ========================================== -->
+    <!-- FIND IN FILES (js/find-files.js)           -->
+    <!-- ========================================== -->
+    <div id="findTool" class="tool-view"></div>
+
+    <!-- ========================================== -->
     <!-- TOOL 8: MERGE PDFS (js/pdf-merge.js)       -->
     <!-- ========================================== -->
     <div id="mergeTool" class="tool-view"></div>
@@ -733,7 +740,7 @@
         });
         // Tool names as tooltips.
         document.querySelectorAll('.tab-btn').forEach((b) => { b.title = b.querySelector('span').textContent; });
-        // Open the tool named in the address (#home, #svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #merge, #rename); none opens Start.
+        // Open the tool named in the address (#home, #svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #find, #merge, #rename); none opens Start.
         (() => { const b = document.querySelector(`[aria-controls="${location.hash.slice(1)}Tool"]`); if (b) switchTab(b.getAttribute('aria-controls'), b); })();
         { const now = document.querySelector('.tool-now'); if (now && !now.childNodes.length) showNow(document.querySelector('.tab-btn.active')); }
 
@@ -777,6 +784,7 @@
 
         $('pdfFileInput').onchange = async (e) => {
             const f = e.target.files[0]; e.target.value = '';
+            const at = pendingAt.pdf; pendingAt.pdf = null; // a page to show (Find in files)
             if (!f) return;
             try { await startTool('pdfTool'); } catch { status('The PDF editor could not be loaded. Check the internet connection, then open the file again.'); return; }
             if (editor?.isDirty() && !confirm('You have unsaved marks. Open another file anyway?')) return;
@@ -790,6 +798,7 @@
                 status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
                 barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: PDF_FORMATS, tips: TIPS.pdf });
                 addCheckButton();
+                if (at?.page) editor.goTo(at.page);
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
                 else fontCaution(editor.doc, f.name).catch((err) => console.warn('font check', err));
             } catch (err) { editor = null; status(err.message); console.error(err); }
@@ -1062,10 +1071,11 @@
             };
             // Opens bytes in the editor: a picked file, or a draft (fromDraft). The draft key stays the file's, so a later
             // Save draft updates the same draft.
-            const load = async (fname, size, bytes, fromDraft, k) => {
+            const load = async (fname, size, bytes, fromDraft, k, at = null) => {
                 name = fname; key = k;
                 try {
                     office[kind] = await open(root, bytes);
+                    if (at) requestAnimationFrame(() => (kind === 'xlsx' ? office.xlsx.goTo?.(at.sheet, at.cell) : office.docx.goTo?.(at))); // Find in files
                     say(`${fname} · ${mb(size)}${fromDraft ? ' · draft restored' : ''}${await losses(kind, bytes)}`);
                     barActions(root, p, { open: () => $(`${kind}FileInput`).click(), draft, download: dl, more: kind === 'xlsx' ? XLSX_FORMATS : null, tips: TIPS[kind] });
                     if (fromDraft) markSaved(root, p, fromDraft.at);
@@ -1073,13 +1083,14 @@
             };
             $(`${kind}FileInput`).onchange = async (e) => {
                 const f = e.target.files[0]; e.target.value = '';
+                const at = pendingAt[kind]; pendingAt[kind] = null; // a cell or paragraph to show (Find in files)
                 if (!f) return;
                 if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open another file anyway?')) return;
                 const k = `${kind}:${f.name}:${f.size}`; say(`Opening ${f.name} (${mb(f.size)})…`);
                 let bytes = await f.arrayBuffer(); let fromDraft = null;
                 const d = await drafts.get(k);
                 if (d && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) { bytes = d.bytes; fromDraft = d; }
-                await load(f.name, f.size, bytes, fromDraft, k);
+                await load(f.name, f.size, bytes, fromDraft, k, at);
             };
             // The start page's Continue: the draft itself, by its key.
             officeDraft[kind] = async (k, fname) => {
@@ -1107,6 +1118,7 @@
             xlsxTool: () => import('./js/xlsx-edit.js'),
             docxTool: () => import('./js/docx-edit.js'),
             mdTool: () => import('./js/md-edit.js').then((m) => (md = m.openMd($('mdTool'), { download, zip: zipLib }))),
+            findTool: () => import('./js/find-files.js').then((m) => m.openFindFiles($('findTool'), { openAt })),
             mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download })),
             renameTool: () => import('./js/batch-rename.js').then((m) => m.openBatchRename($('renameTool'), { download })),
         };
@@ -1138,7 +1150,8 @@
         async function openFiles(files) {
             if (files.length > 1) {
                 if (files.every((f) => ext(f) === 'pdf')) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
-                noticeBox('Open one file at a time', `<p>Several PDFs open together in Merge PDFs. Other files open one at a time; to rename many files, use Rename files.</p>${OPENS}`, [{ v: true, label: 'OK', primary: true }]);
+                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Merge PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [{ v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
+                if (go === 'find') { showById('findTool'); (await startTool('findTool'))?.addFiles(files); }
                 return;
             }
             const f = files[0]; const to = TYPE_TOOL[ext(f)];
@@ -1146,6 +1159,22 @@
             showById(to[0]);
             try { await startTool(to[0]); } catch { return; } // startTool has said so
             const input = $(to[1]); if (input) feed(input, [f]);
+        }
+        // Find in files: a file opened in its own editor at a place: a PDF page, an Excel cell, a Word paragraph, a line of
+        // Markdown or text. The place waits in pendingAt until the editor has opened the file (its file input's handler).
+        const pendingAt = {};
+        async function openAt(file, at, kind) {
+            const e = ext(file);
+            if (kind === 'text') {
+                showById('mdTool'); let m; try { m = await startTool('mdTool'); } catch { return; }
+                const text = new TextDecoder('utf-8').decode(await file.arrayBuffer()).replace(/^\ufeff/, '');
+                if (m.open(file.name, text, `${file.name} · opened from Find in files`)) m.goTo?.(at.line);
+                return;
+            }
+            if (e === 'pdf' && editor && fileName === file.name && editor.doc?.numPages && !editor.isDirty()) { showById('pdfTool'); editor.goTo(at.page); return; } // already open
+            const k = { pdf: 'pdf', xlsx: 'xlsx', docx: 'docx' }[e];
+            if (k) pendingAt[k] = at;
+            await openFiles([file]); // .xls and .csv open in Chart from Excel, without a place
         }
         // Continue a draft listed on the start page.
         async function continueDraft(d) {
@@ -1171,6 +1200,7 @@
             docxTool: ['Edit a .docx in its own layout', 'docx word document เอกสาร'],
             xlsxTool: ['Cells and live formulas in an .xlsx', 'spreadsheet formula xlsx excel ตาราง สูตร'],
             mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
+            findTool: ['A word, a phrase or a figure in many files at once', 'search find folder grep figure amount ค้นหา หา ไฟล์ ตัวเลข'],
             mergeTool: ['Several PDFs into one: order, turn, remove pages', 'merge combine join pages รวม pdf'],
             renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
         };
@@ -1183,6 +1213,7 @@
             ['Excel editor: open a workbook…', 'Choose an .xlsx on this device', 'xlsxTool', () => { showById('xlsxTool'); $('xlsxFileInput').click(); }],
             ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
             ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
+            ['Find in files: add a folder…', 'Search every PDF, Word, Excel and text file in it', 'findTool', then('findTool', click('#ffDir'))],
             ['Merge PDFs: add PDFs…', 'Choose the PDFs to put together', 'mergeTool', then('mergeTool', click('#mgFiles'))],
             ['Appearance: dark', 'Dark mode for the whole site', null, click('#modePick input[value="dark"]')],
             ['Appearance: light', 'Light mode for the whole site', null, click('#modePick input[value="light"]')],

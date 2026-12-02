@@ -1472,6 +1472,16 @@ export async function openDocxEditor(root, bytes) {
 
   wordCount();
   return {
+    // Find in files: scroll to a paragraph of the body, found by its text (the nearest one with that text to its place
+    // in the file, as headers may also have paragraphs), and select it.
+    goTo({ para = 0, text = '' } = {}) {
+      const all = paras(); const want = text.replace(/\s+/g, ' ').trim();
+      let best = all[para] || null;
+      if (want) { let d = Infinity; all.forEach((el, i) => { if (plainText(el).replace(/\s+/g, ' ').trim() === want && Math.abs(i - para) < d) { d = Math.abs(i - para); best = el; } }); }
+      if (!best) return;
+      best.scrollIntoView({ block: 'center' });
+      const r = document.createRange(); r.selectNodeContents(best); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    },
     isDirty: () => dirty || page.querySelector('.de-changed') != null,
     async save() {
       document.activeElement?.blur?.();

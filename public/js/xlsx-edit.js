@@ -1041,6 +1041,11 @@ export async function openXlsxEditor(root, bytes) {
       dirty = false;
       return out;
     },
+    // Find in files: show a cell ("B12") on a sheet, selected.
+    goTo(sheet, cell) {
+      const i = wb.worksheets.findIndex((s) => s.name === sheet); if (i >= 0 && wb.worksheets[i] !== ws) showSheet(i);
+      const g = parseRange(cell); if (g) select(g.r1, g.c1); grid.focus({ preventScroll: true });
+    },
     // fmt: csv, tsv, utf16, json, html. Resolves { data, ext, mime, sheet }.
     exportAs(fmt) { if (editing) commitEdit(); return { ...EXPORTS[fmt](), sheet: ws.name }; },
   };

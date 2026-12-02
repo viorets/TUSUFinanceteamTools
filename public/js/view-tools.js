@@ -321,10 +321,10 @@ export function progress(host, { label = 'Working', onCancel = () => {} } = {}) 
 /**
  * A list of findings (number checks, search hits, changes) with a count, a filter by kind and by text, grouped by
  * place, and a click (or Enter) on a finding calls onPick(item). items: [{ kind: 'error'|'warn'|'info', group, text,
- * detail, ...anything onPick needs }]. Returns { set(items, note?), clear() }.
+ * detail, ...anything onPick needs }]. noun: what the count counts ['finding', 'findings']. Returns { set(items, note?), clear() }.
  */
 const KINDS = { error: 'Errors', warn: 'To check', info: 'Notes' };
-export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found.', onPick = () => {} } = {}) {
+export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found.', onPick = () => {}, noun = ['finding', 'findings'] } = {}) {
   const el = document.createElement('section'); el.className = 'vt-find';
   const hid = `vt-fh-${Math.random().toString(36).slice(2, 8)}`;
   el.setAttribute('aria-labelledby', hid);
@@ -337,7 +337,7 @@ export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found
   const draw = () => {
     const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const shown = items.filter((it) => (kind === 'all' || it.kind === kind) && words.every((w) => `${it.group} ${it.text} ${it.detail || ''}`.toLowerCase().includes(w)));
-    el.querySelector('.vt-find-n').textContent = items.length ? `${shown.length === items.length ? items.length : `${shown.length} of ${items.length}`} ${items.length === 1 ? 'finding' : 'findings'}` : '';
+    el.querySelector('.vt-find-n').textContent = items.length ? `${shown.length === items.length ? items.length : `${shown.length} of ${items.length}`} ${items.length === 1 ? noun[0] : noun[1]}` : '';
     if (!items.length) { list.innerHTML = `<p class="vt-find-empty">${escH(empty)}</p>`; return; }
     if (!shown.length) { list.innerHTML = '<p class="vt-find-empty">No findings match. Clear the filter to see them all.</p>'; return; }
     const groups = new Map(); shown.forEach((it) => { if (!groups.has(it.group)) groups.set(it.group, []); groups.get(it.group).push(it); });
