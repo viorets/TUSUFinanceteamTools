@@ -155,3 +155,15 @@ input[aria-invalid="true"] { border-color: var(--danger) !important; }
   .cp-row > .cp-gap { display: none; }
   .cp-row .vt-sr { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; display: block; font-size: 12px; color: var(--ink-2); }
 }
+
+/* Organise PDFs: the save options (Save as, Page numbers, Smaller file) */
+.bt-side select { width: 100%; }
+.mg-sub { display: grid; gap: 2px; margin-top: 8px; }
+.mg-sub[hidden] { display: none; }
+.mg-sub label { margin: 6px 0 0; }
+.mg-sub input[type="number"] { width: 100%; box-sizing: border-box; }
+.mg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mg-two > span { display: grid; gap: 2px; min-width: 0; }
+.mg-chk { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 15px; color: var(--ink); cursor: pointer; }
+.mg-warn { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid var(--accent); border-radius: 6px; background: var(--tint); font-size: 13px; line-height: 1.45; color: var(--ink); }
+.mg-warn.mg-warn-all { border-left-color: var(--danger); background: var(--danger-tint, #fdecee); }

@@ -9,7 +9,7 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 ### Start page and Find a tool
 - The site opens on **Start** ("What do you want to make?"). Each tool is a card showing a small picture of the result it gives, in three rows: a chart or a table, an edited document, one result from many files. The pictures follow the chart colour theme.
 - **Drop a file, or choose one**, and it opens in the right tool:
-  - `.pdf` → PDF markup, and several PDFs → Merge PDFs
+  - `.pdf` → PDF markup, and several PDFs → Organise PDFs
   - `.xlsx` → Excel editor
   - `.xls` and `.csv` → Chart from Excel (the Excel editor reads `.xlsx` only)
   - `.docx` → Word editor
@@ -44,7 +44,7 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 - Filled controls (main buttons, the open tool, selected tabs and toggles, dialog OK buttons) use the Budget Pitching site's teal-to-cyan gradient (`#006371` → `#0097b2`) with white text, in both light and dark
 - Chart colours: TUSU Finance CI (the internal deck's teals #006371, #077989, #2babc2, #5f9aa3, ice #e8f9ff; default), TUSU Finance (the team CI, Mosaic Blue #00758F), 7 team palettes (Sakura Dusk, Midnight Violet, Old Rose, Mulled Wine, Winter Dawn, Autumn Harvest, Kombu Moss) and 10 theme-factory themes, shown as colour strips; they set the default colours of the charts, Gantt chart and Word tables. **Use for the whole site** (under the colour strips) colours the interface too, every surface: page, panels, text, borders, buttons and titles take the palette's lead colour and its next colour of another hue, at fixed lightness levels so text stays readable (at least 4.5:1, checked for every palette in light and dark). The two TUSU themes keep the site's own CI. The choice is kept in this browser and painted before the page draws
 - iPad and narrow windows: the ☰ button in the top bar opens the tools as a drawer; fields use 16px text so Safari does not zoom in
-- Side menu, in three groups: **Make** (Chart from Excel, Word table from Excel, Gantt chart), **Edit** (PDF markup, Word editor, Excel editor, Markdown editor), **Batch** (Merge PDFs, Rename files). The menu is a floating glass panel; on iPad portrait and narrow windows it slides in as a drawer from the ☰ button in the top bar, which also shows the open tool (Esc, a tap on the dimmed page or choosing a tool closes it)
+- Side menu, in three groups: **Make** (Chart from Excel, Word table from Excel, Gantt chart), **Edit** (PDF markup, Word editor, Excel editor, Markdown editor), **Batch** (Organise PDFs, Rename files). The menu is a floating glass panel; on iPad portrait and narrow windows it slides in as a drawer from the ☰ button in the top bar, which also shows the open tool (Esc, a tap on the dimmed page or choosing a tool closes it)
 - Each editor has a **?** button beside full screen: tips and keyboard shortcuts. On a Mac (or an iPad with a keyboard) the tips and button labels show ⌘ instead of Ctrl; every shortcut works with either. Opening an Excel or Word file says in the status line what the edited copy will not keep (for example "not kept in the edited copy: 2 charts, 1 image") or what is not shown (headers and footers), read from the file itself
 - Editors (PDF, Excel, Word, Markdown) have no side panel: the document takes the full width. Before a file is open, a card in the middle has **Open a file** (or drop a file on it), the size limit and tips; the status line sits under the document
 - File tab (Excel, Word, Markdown; first tab, the editor opens on Home): **Open…**, **New** (Markdown), file name (Markdown), **Save draft** with the time it was saved, **Download** (a format menu for Excel and Markdown). The PDF editor has Open, Save draft and Download beside zoom
@@ -55,7 +55,9 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 - Open a PDF (up to 100 MB; above 12 MB the status line warns that iPad Safari may run short of memory and saving is slow) from the card or by dropping it on the page
 - **Edit text**: click a paragraph of the PDF (or a table cell line) and type over it. It opens in place with the nearest site font (the same font when the site has it), its size, line spacing and colour (taken from the page); a centred line stays centred and a right-aligned one (a signature block, a date line) keeps its right edge; the original is covered on screen. In the downloaded PDF the old words are **removed** from the page's drawing instructions (`public/js/pdf-redact.js`), so search and copy find only the new text, and the new text is written as real text with the same line breaks as on screen. Text inside form XObjects (Word headers, stamps, pages placed in pages) is removed too, through a copy of the form used by that page only; only text drawn some other way is covered, and the status line says so. While the tool is on, a caution line in the tool bar says that the text below an edit does not move; an edit that needs more room than the original gets an amber outline. Emptying an edit deletes the paragraph. **Edit / Markup** (beside the caution line): Edit keeps new text in the paragraph's own format; Markup types new text in your text colour (the toolbar's), so changes stand out on screen and in the PDF (each run keeps its own colour); the choice is kept in this browser
 - **Scanned pages**: clicking a page without text reads it by OCR (once), then its lines and paragraphs edit the same way (in Sarabun); the scan under an edit is covered with the paper's colour and the new text is real text. OCR lines are tidied first: pieces of marks that detection cuts off a line are dropped, the boxes of one line share its size and baseline, and an uneven scan's lines still join into their paragraphs
-- Tools: text box (Thai supported; LINE Seed Sans TH, Noto Sans Thai, Sarabun, TH Sarabun New, TH SarabunPSK, EucrosiaUPC, Times New Roman, Arial or Georgia), highlight text, draw, line, arrow, rectangle
+- Tools: text box (Thai supported; LINE Seed Sans TH, Noto Sans Thai, Sarabun, TH Sarabun New, TH SarabunPSK, EucrosiaUPC, Times New Roman, Arial or Georgia), highlight text, draw, line, arrow, rectangle, table, stamp and sign
+- **Stamp and sign**: **Add image…** (PNG or JPG) and tap the page; the image goes there 120 pt on its longer side and is picked, so it can be dragged and resized by its corner handle like other marks. **White background see-through** (on by default, kept in this browser) fades near-white pixels, so a signature photographed on paper sits on the page like ink. Images are kept at most 800 px on their longer side. The last 12 images are kept as **recent images** in this browser only (IndexedDB `tusu-stamps`); × removes one. In the PDF each image is embedded once, however often it is placed (pdf-lib `embedPng` / `embedJpg`)
+- **Fill forms**: a PDF with form fields (AcroForm) shows each field as an input on its page: text (one line or several), tick boxes, option buttons and lists. Type in them with the Select tool; the drawing tools draw over them. The status line says how many fields the form has. Answers are kept in drafts and Undo. **Download > Marked PDF** keeps the fields working with the answers in them (Thai answers are drawn with Sarabun, and the PDF asks the viewer to redraw them with its own Thai shaping). **Download > Filled form, flattened** makes the answers part of the page: they can no longer be changed, and text answers are written as real text in Sarabun (Thai shaped as on screen; several lines wrap as in the box) (`<name> (filled).pdf`)
 - Text boxes are rich text: select letters and press **B**, *I*, U, S or the highlighter (Ctrl+B / I / U, Ctrl+Shift+X); click anywhere in a box to edit there; typing `-->` gives → and `==>` gives ➜
 - Highlights have their own colour (with HEX entry) and opacity, and sit behind the text (multiply), on screen and in the PDF; letters inside text boxes can be highlighted too
 - Hold Shift for straight lines and squares; select a mark to move it, change its width or colour, or delete it; undo/redo with Ctrl+Z / Ctrl+Y or the icon buttons
@@ -122,13 +124,18 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 - **Download the changes (.xlsx)**: the list as a sheet
 - Two files dropped together on the Start page offer **Compare these two**
 
-### Merge PDFs
-- **Add PDFs** (or drop them on the page); each file's pages are added at the end, as page cards with thumbnails. On iPad and narrow windows the pages come first and the file list under them
+### Organise PDFs
+(Was Merge PDFs; `#merge` still opens it.)
+- **Add PDFs** (one or more, or drop them on the page); each file's pages are added at the end, as page cards with thumbnails. On iPad and narrow windows the pages come first and the file list under them
 - Keep only some pages of a file (**Pages**: `1-3, 5`, `8-`); move a whole file up or down with its pages
 - Choose pages, then act on them: tap or click a page to choose it (Shift: a run of pages); the bar above the pages moves them **Earlier** or **Later**, **Turn**s them a quarter, or **Remove**s them. Pages can also be dragged (the chosen ones move together). Keyboard: arrows move between pages, Space chooses, Delete removes, Ctrl/⌘ + arrows move, Ctrl/⌘ + A chooses all, Esc chooses none
 - **Undo** (or Ctrl/⌘ + Z) takes back the last change, including removing a file or **Clear** (which asks first above 10 pages); a page range that cannot be read is shown under its field. Each card has the shape of its page (a landscape slide is a landscape card)
 - **Save as PDF**: Chrome and Edge ask where to save; other browsers download the file under the name given. Pages are copied with pdf-lib, so text stays searchable and links and fonts stay as they are
-- **Print**: the merged PDF opens in a new tab (opened on the tap, so Safari allows it), to print from there
+- **Save these** (in the chosen-pages bar): the chosen pages, in order, as one PDF (`<name> (pages 2, 5-7).pdf`)
+- **Save as: Several PDFs** splits the pages, by page ranges (`1-3, 4-10, 11-`: each part is one file) or a set number of pages each. The files come together in one ZIP, each named by its pages (`<name> (pages 11-20).pdf`). A range that cannot be read is said under its field
+- **Page numbers**: style (1 2 3 · ๑ ๒ ๓ · หน้า 1 จาก 9 · หน้า ๑ จาก ๙ · Page 1 of 9 · - 1 -), where (bottom or top; left, centre or right), the first number, size, font (TH Sarabun New, Sarabun, LINE Seed Sans TH, Times New Roman, Arial) and the pages with no number (the cover). Pages left out are not counted, and split files each count from their own first page. The numbers are written as real text with the PDF editor's text writer (`public/js/pdf-pages.js`, `pdf-realtext.js`), so they can be searched and copied, Thai is shaped, and a turned page gets its number at the bottom of the page as seen
+- **Make scanned pages smaller**: pages are drawn again as one JPEG each (Good 150 dpi, Smaller 120 dpi, Smallest 96 dpi). **Scanned pages only** changes only pages that have a picture and no text, so typed pages keep their text; **Every page** changes all of them, and the note under it turns red: text on those pages can no longer be selected, searched or copied. The status line says how many pages were drawn again
+- **Print**: the PDF opens in a new tab (opened on the tap, so Safari allows it), to print from there
 - A PDF locked by its author is added with a note; its pages are copied when the PDF allows it. Up to 100 MB of PDFs in all; above 12 MB the status line warns that saving may be slow on iPad
 
 ### Rename files
@@ -158,7 +165,7 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 |---|---|---|
 | Chart from Excel | Sharp SVG charts in the team colours; Thai labels embedded (LINE Seed Sans TH) | Needs a tidy table; other fonts are only named in the SVG |
 | Excel to Word table | Word table styles; copy into Word or download a real .docx; wide form sheets become readable question/answer blocks | Values only, formulas become results; very wide sheets cannot stay one table |
-| PDF editing | Edit the PDF's own text (old words removed, Thai shaped); Thai rich text boxes, highlights, shapes, drafts, full screen; PDF text to Word or Markdown with tables and Thai repairs | Edited text does not move the text below; on scans, OCR can misread; no form filling; 100 MB limit (slow above 12 MB on iPad); OCR is slower and can miss small tone marks; slides and posters convert roughly; a lone lost tone mark that leaves a real word (เสี่ยง → เสียง) is not detected |
+| PDF editing | Edit the PDF's own text (old words removed, Thai shaped); Thai rich text boxes, highlights, shapes, stamps and signatures, form filling, drafts, full screen; PDF text to Word or Markdown with tables and Thai repairs | Edited text does not move the text below; on scans, OCR can misread; 100 MB limit (slow above 12 MB on iPad); OCR is slower and can miss small tone marks; slides and posters convert roughly; a lone lost tone mark that leaves a real word (เสี่ยง → เสียง) is not detected |
 | Gantt Chart Creator | Quick Gantt or timeline from typed tasks or Excel; PNG/SVG match the preview | No dependencies or critical path; tasks stay in this browser |
 | Excel editing (beta) | Excel-like ribbon, live formulas, no size limit, Format as table, many export formats | Charts, images and pivot tables are dropped; filtered-out rows hidden on screen only |
 | Markdown editing | Fast writing with a live preview; Excel ranges paste as tables; .md, .html, Word, PDF downloads | PDF goes through the print window; images must be web addresses (no upload); the Word file keeps structure, not colours, links or images; Save as needs Chrome or Edge |
@@ -182,7 +189,7 @@ public/js/pdf-markup.js             # PDF editor module
 public/css/markup.css               # PDF editor styles
 public/js/gantt.js                  # Gantt Chart Creator (layout → SVG and PNG)
 public/css/gantt.css                # Gantt Chart Creator styles
-public/css/batch.css                # Merge PDFs and Rename files styles
+public/css/batch.css                # Organise PDFs and Rename files styles
 public/js/view-tools.js             # shared parts: zoom, full screen, menus, notices, icons (ICON, BI), openCard (open-a-file card with drop and paste), progress (bar with Cancel), findingsPanel (filterable findings list); .vt-side panel styles in view-tools.css
 public/css/view-tools.css           # their styles, and the HEX field
 public/js/hex-color.js              # HEX entry beside every colour picker
@@ -212,7 +219,8 @@ public/js/md-edit.js                # Markdown editor (marked + DOMPurify)
 public/css/md-edit.css              # Markdown editor styles
 public/js/xlsx-edit.js              # Excel editor (ExcelJS)
 public/js/xlsx-relock.js            # puts sheet protection back after saving (from TUSUFinanceFeedback)
-public/js/pdf-merge.js              # Merge PDFs (pdf.js thumbnails, pdf-lib copyPages)
+public/js/pdf-merge.js              # Organise PDFs (pdf.js thumbnails, pdf-lib copyPages; split, Save these)
+public/js/pdf-pages.js              # Organise PDFs: split plan, page numbers as real text, scans drawn again smaller
 public/js/batch-rename.js           # Rename files (rules, presets, ZIP, rename in place)
 public/js/docx-edit.js              # Word editor (JSZip; edits word/document.xml, headers and footers; pages)
 public/css/office-edit.css          # Excel and Word editor styles

@@ -494,7 +494,7 @@
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="findTool" onclick="switchTab('findTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M8 10.5h5"/></svg><span>Find in files</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="compareTool" onclick="switchTab('compareTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M5.5 9h2M16.5 9h2M16.5 13h2"/></svg><span>Compare</span></button>
             <span class="tab-group" aria-hidden="true">Batch</span>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Merge PDFs</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Organise PDFs</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="renameTool" onclick="switchTab('renameTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h9"/><path d="m15.5 18.5 5-5-2-2-5 5-.6 2.6z"/></svg><span>Rename files</span></button>
         </div>
     </nav>
@@ -809,8 +809,9 @@
             status(`Opening ${f.name} (${mb(bytes.byteLength)})…`);
             try {
                 editor = await openPdfEditor($('pdfEditor'), { bytes, name: f.name, draft, onStatus: status });
-                status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
-                barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: PDF_FORMATS, tips: TIPS.pdf });
+                const nf = editor.formFields; // a form: its fields are filled in on the page
+                status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${nf ? ` · a form with ${nf} field${nf > 1 ? 's' : ''}: fill ${nf > 1 ? 'them' : 'it'} in on the page with the Select tool` : ''}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
+                barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: nf ? [PDF_FORMATS[0], PDF_FLAT, ...PDF_FORMATS.slice(1)] : PDF_FORMATS, tips: TIPS.pdf });
                 addCheckButton();
                 if (at?.page) editor.goTo(at.page);
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
@@ -845,6 +846,8 @@
         // Markdown editor. The text comes from what the PDF holds, not from the marks.
         const PDF_FORMATS = [['pdf', 'Marked PDF (.pdf)', 'The PDF with your marks'], ['docx', 'Word (.docx)', 'The text with headings, lists and tables'],
             ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download']];
+        // A form PDF: the answers can also be made part of the page, so they can no longer be changed (flattened).
+        const PDF_FLAT = ['pdfflat', 'Filled form, flattened (.pdf)', 'The answers become part of the page and can no longer be changed'];
         const range = (ns) => ns.reduce((out, n) => { const r = out.at(-1); if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); return out; }, []).map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
         // The PDF's text as blocks (js/pdf-text.js), read once per opened file: marks do not change it, so Download as and
         // the Number check share it. Returns { r, notes }.
@@ -918,19 +921,20 @@
         let pdfBusy = false;
         async function pdfDownload(fmt = 'pdf') {
             if (pdfBusy) return; pdfBusy = true;
-            if (fmt !== 'pdf') {
+            if (fmt !== 'pdf' && fmt !== 'pdfflat') {
                 try { await pdfText(fmt); } catch (err) { if (err?.name === 'AbortError') status('Stopped. Nothing was downloaded.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } }
                 finally { pdfBusy = false; }
                 return;
             }
             if (pdfLocked) { pdfBusy = false; status('This PDF is locked by its author, so a marked copy cannot be downloaded.'); lockedNotice(fileName); return; }
-            status('Writing the marked PDF…');
+            const flat = fmt === 'pdfflat';
+            status(flat ? 'Writing the filled form…' : 'Writing the marked PDF…');
             try {
-                const out = await editor.exportPdf();
+                const out = await editor.exportPdf({ flatten: flat });
                 if (out.byteLength > MAX_BYTES) { status(`Marked PDF is ${mb(out.byteLength)}: over the ${MAX_BYTES / 1048576} MB limit`); return; }
-                download(out, fileName.replace(/\.pdf$/i, '') + ' (marked).pdf', 'application/pdf');
+                download(out, fileName.replace(/\.pdf$/i, '') + (flat ? ' (filled).pdf' : ' (marked).pdf'), 'application/pdf');
                 const notes = editor.notes(); // e.g. a font that is not on this computer
-                status(`Marked PDF downloaded (${mb(out.byteLength)})${notes.length ? `. ${notes.join('; ')}.` : ''}`);
+                status(`${flat ? 'Filled form (flattened)' : 'Marked PDF'} downloaded (${mb(out.byteLength)})${notes.length ? `. ${notes.join('; ')}.` : ''}`);
             } catch (err) { status(err.message); console.error(err); }
             finally { pdfBusy = false; }
         }
@@ -1156,7 +1160,7 @@
         const showById = (id) => { const b = document.querySelector(`.tab-btn[aria-controls="${id}"]`); if (b) window.switchTab(id, b); };
 
         // A file handed to a tool (start page drop or pick): shown in its tool, then given to the tool's own file input,
-        // so it opens exactly as if picked there. Several PDFs go to Merge PDFs.
+        // so it opens exactly as if picked there. Several PDFs go to Organise PDFs.
         const ext = (f) => (/\.([^.]+)$/.exec(f.name)?.[1] || '').toLowerCase();
         const TYPE_TOOL = { pdf: ['pdfTool', 'pdfFileInput'], xlsx: ['xlsxTool', 'xlsxFileInput'], xls: ['svgTool', 'fileInput'], csv: ['svgTool', 'fileInput'],
             docx: ['docxTool', 'docxFileInput'], md: ['mdTool', 'mdFile'], markdown: ['mdTool', 'mdFile'], txt: ['mdTool', 'mdFile'] };
@@ -1165,7 +1169,7 @@
         async function openFiles(files) {
             if (files.length > 1) {
                 if (files.every((f) => ext(f) === 'pdf')) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
-                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Merge PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(files.length === 2 ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
+                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Organise PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(files.length === 2 ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
                 if (go === 'find') { showById('findTool'); (await startTool('findTool'))?.addFiles(files); }
                 if (go === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); }
                 return;
@@ -1218,7 +1222,7 @@
             mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
             findTool: ['A word, a phrase or a figure in many files at once', 'search find folder grep figure amount ค้นหา หา ไฟล์ ตัวเลข'],
             compareTool: ['Two versions side by side: what changed in a budget or a document', 'compare diff versions changes track เปรียบเทียบ ฉบับ แก้ไข'],
-            mergeTool: ['Several PDFs into one: order, turn, remove pages', 'merge combine join pages รวม pdf'],
+            mergeTool: ['Merge, split, page numbers, smaller scans', 'merge combine join split extract page numbers compress smaller organise organize รวม แยก เลขหน้า ย่อ pdf'],
             renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
         };
         const click = (sel) => () => document.querySelector(sel)?.click();
@@ -1231,7 +1235,9 @@
             ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
             ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
             ['Find in files: add a folder…', 'Search every PDF, Word, Excel and text file in it', 'findTool', then('findTool', click('#ffDir'))],
-            ['Merge PDFs: add PDFs…', 'Choose the PDFs to put together', 'mergeTool', then('mergeTool', click('#mgFiles'))],
+            ['Organise PDFs: add PDFs…', 'Merge, split, number pages or make scans smaller', 'mergeTool', then('mergeTool', click('#mgFiles'))],
+            ['Split a PDF…', 'Organise PDFs: one PDF into several', 'mergeTool', then('mergeTool', () => { const s = document.querySelector('#mgSplit'); s.value = 'ranges'; s.dispatchEvent(new Event('change')); click('#mgFiles')(); })],
+            ['Add page numbers…', 'Organise PDFs: numbers written as text', 'mergeTool', then('mergeTool', () => { const c = document.querySelector('#mgNum'); c.checked = true; c.dispatchEvent(new Event('change')); click('#mgFiles')(); })],
             ['Appearance: dark', 'Dark mode for the whole site', null, click('#modePick input[value="dark"]')],
             ['Appearance: light', 'Light mode for the whole site', null, click('#modePick input[value="light"]')],
             ['Appearance: follow this device', 'Light or dark as the device is set', null, click('#modePick input[value="auto"]')],
