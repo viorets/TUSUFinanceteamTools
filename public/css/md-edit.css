@@ -18,12 +18,16 @@
 .md.oe-full .md-panes { min-height: 0; }
 .md.oe-full { height: 100vh; height: 100dvh; }
 /* Text / Preview switch: narrow screens show one pane at a time (js/md-edit.js), full height, instead of two halves. */
-.md-switch { display: none; }
+/* Also from 901 to 1279 px while the side panel is open (.md-cramped): text and preview would be about 250 px each. */
+.md-switch { display: none; gap: 2px; padding: 4px; border-radius: 10px; background: var(--tint); align-self: center; }
+.md-switch button { min-width: 96px; min-height: 40px; margin: 0; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: 15px; cursor: pointer; touch-action: manipulation; }
+.md-switch button[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.md-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.md.md-cramped .md-switch { display: flex; }
+.md.md-cramped #md-v-split { display: none; }
+@media (pointer: coarse) { .md-switch button { min-height: 44px; } }
 @media (max-width: 900px) {
-  .md-switch { display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--tint); align-self: center; }
-  .md-switch button { min-width: 96px; min-height: 40px; margin: 0; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: 15px; cursor: pointer; }
-  .md-switch button[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-  .md-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .md-switch { display: flex; }
   #md-v-split { display: none; }
   .md-panes[data-view="split"] { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .md-prev .md-doc { padding: 24px 20px; }
@@ -154,3 +158,7 @@
   .md-side { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; width: auto; height: 70vh; height: 70dvh; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: var(--glass-shadow); }
 }
 @media (min-width: 901px) and (max-width: 1279px) { .md-side { width: 260px; } .md-side-tabs button { padding: 0 8px; } }
+#md-side-b[aria-expanded="true"] { background: var(--tint); color: var(--primary-text); }
+.md-fl-again { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 10px; text-align: left; }
+.md-fl-again span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-fl-f > svg { flex: none; color: var(--ink-2); }

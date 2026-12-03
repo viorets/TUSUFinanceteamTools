@@ -15,14 +15,25 @@ export function pageHeadings(doc) {
   });
 }
 
-/** The Outline panel in `el`. api: { doc, goTo(offset, el) }. Returns { draw() } (call it after the page is drawn). */
+// Folded headings are kept in this browser for each file (localStorage md-fold: { file: [key, …] }, the last 30 files).
+const FOLD = 'md-fold';
+const readFolds = () => { try { return JSON.parse(localStorage.getItem(FOLD) || '{}'); } catch { return {}; } };
+
+/** The Outline panel in `el`. api: { doc, goTo(offset, el), file() (the open file's name) }. Returns { draw() } (call it after the page is drawn). */
 export function mountOutline(el, api) {
-  const folded = new Set(); const style = document.createElement('style'); document.head.append(style);
+  let folded = new Set(); let file = null;
+  const keepFolds = () => {
+    const all = readFolds(); delete all[file]; if (folded.size) all[file] = [...folded];
+    const names = Object.keys(all); names.slice(0, Math.max(0, names.length - 30)).forEach((n) => delete all[n]);
+    try { localStorage.setItem(FOLD, JSON.stringify(all)); } catch { /* not kept */ }
+  };
+  const style = document.createElement('style'); document.head.append(style);
   el.innerHTML = '<p class="md-sp-sum" id="mdOutSum"></p><ul class="md-out" id="mdOutList" role="tree" aria-label="Headings"></ul>';
   const list = el.querySelector('#mdOutList'); let hs = [];
   function draw() {
     hs = pageHeadings(api.doc);
-    [...folded].forEach((k) => { if (!hs.some((h) => h.key === k)) folded.delete(k); }); // a heading renamed or removed
+    const f = api.file?.() ?? ''; if (f !== file) { file = f; folded = new Set(readFolds()[f] || []); } // another file: its own folds
+    if (hs.length) [...folded].forEach((k) => { if (!hs.some((h) => h.key === k)) folded.delete(k); }); // a heading renamed or removed
     // the page: blocks under a folded heading, up to the next heading of the same or a higher level, are hidden
     const hide = []; let fold = null;
     [...api.doc.children].forEach((b) => {
@@ -43,13 +54,13 @@ export function mountOutline(el, api) {
     }).join('');
   }
   list.addEventListener('click', (e) => {
-    const f = e.target.closest('[data-f]'); if (f) { const h = hs[+f.dataset.f]; if (folded.has(h.key)) folded.delete(h.key); else folded.add(h.key); draw(); list.querySelector(`[data-f="${f.dataset.f}"]`)?.focus(); return; }
-    const b = e.target.closest('[data-h]'); if (b) { const h = hs[+b.dataset.h]; if (folded.size) { /* a heading inside a folded section opens it */ let p = null; hs.slice(0, +b.dataset.h).forEach((x) => { if (x.level < h.level) p = x; }); if (p && folded.has(p.key)) { folded.delete(p.key); draw(); } } api.goTo(h.s, h.el); }
+    const f = e.target.closest('[data-f]'); if (f) { const h = hs[+f.dataset.f]; if (folded.has(h.key)) folded.delete(h.key); else folded.add(h.key); keepFolds(); draw(); list.querySelector(`[data-f="${f.dataset.f}"]`)?.focus(); return; }
+    const b = e.target.closest('[data-h]'); if (b) { const h = hs[+b.dataset.h]; if (folded.size) { /* a heading inside a folded section opens it */ let p = null; hs.slice(0, +b.dataset.h).forEach((x) => { if (x.level < h.level) p = x; }); if (p && folded.has(p.key)) { folded.delete(p.key); keepFolds(); draw(); } } api.goTo(h.s, h.el); }
   });
   list.addEventListener('keydown', (e) => { // up and down between headings
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const all = [...list.querySelectorAll('li:not([hidden]) .md-out-h')]; const i = all.indexOf(document.activeElement); if (i < 0) return;
     e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
   });
-  return { draw, unfoldAll: () => { folded.clear(); draw(); } };
+  return { draw, unfoldAll: () => { folded.clear(); keepFolds(); draw(); } };
 }

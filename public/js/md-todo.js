@@ -59,7 +59,11 @@ export function moveDoneToBottom(text) {
       items.push(it);
     }
     const done = (it) => { const t = TASK.exec(it[0]); return !!t && t[2] !== ' '; };
-    out.push(...items.filter((it) => !done(it)).flat(), ...items.filter(done).flat());
+    const moved = [...items.filter((it) => !done(it)), ...items.filter(done)];
+    // a numbered list keeps counting from its first number in the new order (1, 2, 3, not 1, 3, 2)
+    const NUM = /^(\s*)(\d+)([.)] )/; const first = NUM.exec(items[0][0]);
+    if (first && moved.some((it, k) => it !== items[k])) moved.forEach((it, k) => { it[0] = it[0].replace(NUM, (_, sp, n, d) => `${sp}${+first[2] + k}${d}`); });
+    out.push(...moved.flat());
   }
   return out.join('\n');
 }

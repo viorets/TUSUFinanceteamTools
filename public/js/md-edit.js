@@ -93,6 +93,7 @@ const I = {
   next: svg('<path d="m6 9 6 6 6-6"/>'),
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'),
   saveIn: svg('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+  page: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>'),
   side: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5M5.5 14h1.5"/>'),
 };
 const SIDE = [['outline', 'Outline'], ['tasks', 'Tasks'], ['prompt', 'Prompt'], ...(canInPlace ? [['files', 'Files']] : [])];
@@ -172,6 +173,7 @@ export function openMd(root, { download, zip }) {
   const ta = $('#mdSrc'); const doc = $('.md-doc'); const prev = $('.md-prev'); const panes = $('.md-panes'); const box = $('#mdBox');
   const rb = ribbon(spec, 'md', 1); $('.md-top').append(rb);
   const tools = document.createElement('span'); tools.className = 'oe-tools'; tools.innerHTML = viewBar('md', undefined, { help: true }); $('.md-top').append(tools);
+  $('#md-help').insertAdjacentHTML('beforebegin', `<button type="button" id="md-side-b" class="vt-ic" title="Side panel: outline, tasks, prompt helpers" aria-label="Side panel: outline, tasks, prompt helpers" aria-controls="mdSide" aria-expanded="false">${I.side}</button>`);
   fullScreen(box, 'md', 'oe-full');
   helpPop($('#md-help'), `<ul>
     <li>Type Markdown on the left or edit the formatted page on the right; each follows the other. Click on the right to find the place on the left.</li>
@@ -181,7 +183,7 @@ export function openMd(root, { download, zip }) {
     <li>Paste a range copied from Excel to get a table; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes it as plain text. In a table on the right, <kbd>Tab</kbd> moves to the next cell.</li>
     <li>Tick the boxes on the right to tick tasks. Files up to 5 MB; drafts are kept in this browser by file name.</li>
     <li><b>Side panel</b> (View tab): the outline (click a heading to go there, fold a section), the tasks (tick them, show only open ones, move done ones to the bottom; <code>@2026-12-10</code> is a due date) and prompt helpers ({{name}} boxes, an estimate of tokens, snippets).</li>
-    ${canInPlace ? '<li><b>Open…</b> and <b>Open folder…</b> keep the file: <kbd>Ctrl</kbd>+<kbd>S</kbd> saves straight back to it. A folder\'s files open as tabs; a dot marks one not saved.</li>' : '<li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves a draft in this browser. Saving straight back to a file needs Chrome or Edge on a computer.</li>'}</ul>`);
+    ${canInPlace ? '<li><b>Open…</b> and <b>Open folder…</b> keep the file: <kbd>Ctrl</kbd>+<kbd>S</kbd> saves straight back to it. A folder\'s files open as tabs; a dot marks one not saved. Undo works within a tab until you switch to another one.</li>' : '<li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves a draft in this browser. Saving straight back to a file needs Chrome or Edge on a computer.</li>'}</ul>`);
   const style = document.createElement('style'); document.head.append(style);
   const say = (t) => { $('#mdStatus').textContent = t; };
 
@@ -541,16 +543,21 @@ export function openMd(root, { download, zip }) {
   // ---------- view: layout, scroll, zoom ----------
   let sync = true;
   // Narrow screens (the .md-switch tabs show, css/md-edit.css): one pane at a time, so side by side becomes text only.
-  const narrow = matchMedia('(max-width: 900px)');
+  // Also 901-1279 px while the side panel is open (an iPad held sideways): three columns would leave each about 250 px.
+  const narrow = matchMedia('(max-width: 900px)'); const mid = matchMedia('(min-width: 901px) and (max-width: 1279px)');
+  let want = 'split'; // the layout chosen on the View tab; a cramped screen shows one pane instead of side by side
+  const cramped = () => narrow.matches || (mid.matches && !!side.open);
   const setView = (v) => {
-    if (narrow.matches && v === 'split') v = 'edit';
+    box.classList.toggle('md-cramped', mid.matches && !!side.open);
+    if (cramped() && v === 'split') v = 'edit';
     panes.dataset.view = v; ['edit', 'split', 'prev'].forEach((k) => setPressed(rb, `md-v-${k}`, k === (v === 'preview' ? 'prev' : v)));
     root.querySelectorAll('.md-switch [data-v]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
   };
-  narrow.addEventListener('change', () => setView(narrow.matches ? panes.dataset.view : 'split'));
+  const fit = () => setView(cramped() ? (want === 'split' ? panes.dataset.view : want) : want);
+  narrow.addEventListener('change', fit); mid.addEventListener('change', fit);
   $('.md-switch').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); });
   $('.md-switch').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { setView(panes.dataset.view === 'preview' ? 'edit' : 'preview'); $(`.md-switch [aria-selected="true"]`).focus(); } });
-  $('#md-v-edit').onclick = () => setView('edit'); $('#md-v-split').onclick = () => setView('split'); $('#md-v-prev').onclick = () => setView('preview');
+  ['edit', 'split', 'preview'].forEach((v) => { $(`#md-v-${v === 'preview' ? 'prev' : v}`).onclick = () => { want = v; setView(v); }; });
   $('#md-sync').onclick = () => { sync = !sync; setPressed(rb, 'md-sync', sync); };
   ta.addEventListener('scroll', () => { if (!sync || panes.dataset.view !== 'split' || Date.now() < quiet) return; const k = ta.scrollTop / Math.max(1, ta.scrollHeight - ta.clientHeight); prev.scrollTop = k * (prev.scrollHeight - prev.clientHeight); });
   $('#md-font').onchange = (e) => setFont(e.target.value);
@@ -679,15 +686,17 @@ export function openMd(root, { download, zip }) {
     ta.focus({ preventScroll: true }); ta.setSelectionRange(start, start + lines[n - 1].length); scrollTextTo(start, 4); pos();
   };
   function openSide(k) {
-    if (!k) { side.open = ''; $('#mdSide').hidden = true; setPressed(rb, 'md-v-side', false); try { localStorage.setItem(sideKey, ''); } catch { /* not kept */ } return; }
+    const was = side.open;
+    if (!k) { side.open = ''; $('#mdSide').hidden = true; setPressed(rb, 'md-v-side', false); $('#md-side-b').setAttribute('aria-expanded', 'false'); try { localStorage.setItem(sideKey, ''); } catch { /* not kept */ } fit(); return; }
     if (!SIDE.some(([x]) => x === k)) k = 'outline';
-    side.open = k; $('#mdSide').hidden = false; setPressed(rb, 'md-v-side', true);
+    side.open = k; $('#mdSide').hidden = false; setPressed(rb, 'md-v-side', true); $('#md-side-b').setAttribute('aria-expanded', 'true');
+    if (!was) fit();
     root.querySelectorAll('.md-side-tabs [data-sp]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sp === k)));
     SIDE.forEach(([x]) => { $(`#mdSp-${x}`).hidden = x !== k; });
-    try { localStorage.setItem(sideKey, k); } catch { /* not kept */ }
+    try { localStorage.setItem(sideKey, k); localStorage.setItem('md-side-last', k); } catch { /* not kept */ }
     if (!panels[k]) {
       const el = $(`#mdSp-${k}`);
-      if (k === 'outline') panels.outline = mountOutline(el, { doc, goTo: (at, h) => {
+      if (k === 'outline') panels.outline = mountOutline(el, { doc, file: () => active.path || name, goTo: (at, h) => {
         if (panes.dataset.view !== 'preview') { ta.focus({ preventScroll: true }); ta.setSelectionRange(at, at); scrollTextTo(at, 2); pos(); }
         if (panes.dataset.view !== 'edit') { quiet = Date.now() + 300; prev.scrollTop += h.getBoundingClientRect().top - prev.getBoundingClientRect().top - 12; }
       } });
@@ -709,9 +718,10 @@ export function openMd(root, { download, zip }) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const i = SIDE.findIndex(([x]) => x === side.open);
     const k = SIDE[(i + (e.key === 'ArrowRight' ? 1 : SIDE.length - 1)) % SIDE.length][0]; openSide(k); $(`#mdSt-${k}`).focus();
   });
-  $('#mdSideX').onclick = () => { openSide(''); $('#md-v-side').focus?.(); };
+  $('#mdSideX').onclick = () => { openSide(''); $('#md-side-b').focus(); };
   $('#mdSide').addEventListener('keydown', (e) => { if (e.key === 'Escape' && matchMedia('(max-width: 900px)').matches) { e.stopPropagation(); openSide(''); } });
   $('#md-v-side').onclick = () => openSide(side.open ? '' : 'outline');
+  $('#md-side-b').onclick = () => { let k = ''; try { k = localStorage.getItem('md-side-last') || ''; } catch { /* default */ } openSide(side.open ? '' : k || 'outline'); };
   $('#mdTodoN').onclick = () => openSide('tasks');
   // Files: the open folder's .md and .txt files, and recent files and folders (the browser asks again to reopen them)
   let folder = null; let folderFiles = [];
@@ -724,8 +734,9 @@ export function openMd(root, { download, zip }) {
   async function drawFiles() {
     const el = $('#mdSp-files'); const rec = await recent(); const openNames = new Set(docs.map((d) => d.path).filter(Boolean));
     el.innerHTML = `<div class="md-sp-head"><div class="md-pr-acts"><button type="button" class="md-sp-btn" data-act="open">Open a file…</button><button type="button" class="md-sp-btn" data-act="folder">Open a folder…</button></div></div>
+      ${!folder && rec.some((r) => r.kind === 'folder') ? (() => { const r = rec.find((x) => x.kind === 'folder'); return `<button type="button" class="md-sp-btn md-sp-main md-fl-again" data-rec="${esc(r.id)}">${I.folder}<span>Reopen ${esc(r.name)}</span></button>`; })() : ''}
       ${folder ? `<section class="md-fl"><h4>${esc(folder.name)} <span>${folderFiles.length}</span></h4><ul>${folderFiles.map((f, i) => `<li><button type="button" class="md-fl-f${openNames.has(f.path) ? ' on' : ''}" data-ff="${i}" title="${esc(f.path)}">${esc(f.path)}</button></li>`).join('') || '<li class="md-sp-note">No .md or .txt files here.</li>'}</ul></section>` : ''}
-      <section class="md-fl"><h4>Recent</h4>${rec.length ? `<ul>${rec.map((r) => `<li class="md-fl-r"><button type="button" class="md-fl-f" data-rec="${esc(r.id)}" title="${r.kind === 'folder' ? 'Folder' : 'File'}: ${esc(r.name)}">${r.kind === 'folder' ? I.folder : ''}<span>${esc(r.name)}</span><small>${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></button><button type="button" class="md-pr-del" data-forget="${esc(r.id)}" aria-label="Remove ${esc(r.name)} from the recent list" title="Remove from the list">×</button></li>`).join('')}</ul>` : '<p class="md-sp-note">Files and folders opened here are listed, in this browser only. Reopening one asks the browser for permission again.</p>'}</section>`;
+      <section class="md-fl"><h4>Recent</h4>${rec.length ? `<ul>${rec.map((r) => `<li class="md-fl-r"><button type="button" class="md-fl-f" data-rec="${esc(r.id)}" title="${r.kind === 'folder' ? 'Folder' : 'File'}: ${esc(r.name)}">${r.kind === 'folder' ? I.folder : I.page}<span>${esc(r.name)}</span><small>${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></button><button type="button" class="md-pr-del" data-forget="${esc(r.id)}" aria-label="Remove ${esc(r.name)} from the recent list" title="Remove from the list">×</button></li>`).join('')}</ul>` : '<p class="md-sp-note">Files and folders opened here are listed, in this browser only. Reopening one asks the browser for permission again.</p>'}</section>`;
   }
   $('#mdSp-files')?.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
