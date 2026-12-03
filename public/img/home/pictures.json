@@ -45,6 +45,11 @@
       "file": "rename.svg",
       "source": "Codex (GPT-6), 2026-12-01",
       "prompt": "Draw a flat, centred 500×200 SVG of the finished tool output for a white Start card, legible at 200×80. Match the other cards with rounded outlines, consistent line weights and restrained detail. Use the handoff’s white, neutral and ink colours and CSS custom properties with fallback for the teal accents. Use only local vector shapes and no labels except the sample file names on the rename card. Draw two three-row lists with per-row arrows. Change scan_0412.pdf, scan_0413.pdf and scan_0414.pdf to 01 งบประมาณ.pdf, 02 รายรับ.pdf and 03 สรุป.pdf."
+    },
+    "image": {
+      "file": "image.svg",
+      "source": "Claude (Opus 5.5), 2026-12-03",
+      "prompt": "Same brief as the other cards: a photo (sky, sun, hills) with a dragged highlight box, a hand-drawn signature, and a teal arrow from a note box to the picture."
     }
   }
 }

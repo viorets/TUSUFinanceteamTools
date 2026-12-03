@@ -21,6 +21,7 @@
 .hm-row { display: grid; gap: 16px; margin-bottom: 24px; }
 .hm-r3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hm-r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hm-r5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* An edited document: PDF, picture, Word, Excel, Markdown */
 .hm-last { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); margin-bottom: 0; }
 .hm-card { display: block; min-width: 0; padding: 10px 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
   color: inherit; text-decoration: none; box-shadow: 0 1px 2px rgba(0, 45, 55, .05); cursor: pointer; transition: border-color .18s ease-out; }
@@ -46,15 +47,15 @@
 .hm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .hm-muted { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
 /* iPad landscape and laptop: smaller pictures so the page fits; the drop strip keeps its short label. */
-@media (max-width: 1300px) { .hm-title { font-size: 30px; } .hm-pv { height: 80px; } .hm-r4 { gap: 12px; } .hm-note { font-size: 12.5px; } }
+@media (max-width: 1300px) { .hm-title { font-size: 30px; } .hm-pv { height: 80px; } .hm-r4, .hm-r5 { gap: 12px; } .hm-note { font-size: 12.5px; } }
 /* Short laptop screens (1366×768): smaller pictures and gaps, so the page still fits without scrolling. */
 @media (max-height: 800px) and (min-width: 1101px) { .hm-pv { height: 70px; } .hm-row { margin-bottom: 16px; } .hm-top { margin-bottom: 14px; } .hm-h { margin-bottom: 8px; } }
 /* iPad portrait: four cards become two; drafts take the whole last row. */
-@media (max-width: 1100px) { .hm-r4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-last { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-drafts { grid-column: 1 / -1; } }
+@media (max-width: 1100px) { .hm-r4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-r5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hm-last { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-drafts { grid-column: 1 / -1; } }
 /* Phone: one column; the drop strip goes under the title. */
 @media (max-width: 640px) {
   .hm-top { flex-direction: column; align-items: stretch; gap: 12px; } .hm-drop { max-width: none; } .hm-title { font-size: 26px; }
-  .hm-r3, .hm-r4, .hm-last { grid-template-columns: minmax(0, 1fr); } .hm-pv { height: 72px; }
+  .hm-r3, .hm-r4, .hm-r5, .hm-last { grid-template-columns: minmax(0, 1fr); } .hm-pv { height: 72px; }
   .hm-d { grid-template-columns: minmax(0, 1fr) auto; } .hm-dw { grid-column: 1; grid-row: 2; margin-top: -10px; padding-bottom: 6px; }
 }
 

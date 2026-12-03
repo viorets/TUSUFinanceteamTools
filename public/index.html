@@ -487,6 +487,7 @@
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="ganttTool" onclick="switchTab('ganttTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v16h18"/><path d="M7 8h6M10 12h8M8 16h5"/></svg><span>Gantt chart</span></button>
             <span class="tab-group" aria-hidden="true">Edit</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="pdfTool" onclick="switchTab('pdfTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 17 .8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z"/></svg><span>PDF markup</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="imageTool" onclick="switchTab('imageTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><span>Image editor</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="docxTool" onclick="switchTab('docxTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Word editor</span><span class="beta">beta</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="xlsxTool" onclick="switchTab('xlsxTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/></svg><span>Excel editor</span><span class="beta">beta</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mdTool" onclick="switchTab('mdTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M16 9v6M13.5 12.5 16 15l2.5-2.5"/></svg><span>Markdown editor</span></button>
@@ -641,6 +642,9 @@
             <p class="ed-status" id="pdfStatus" role="status"></p>
         </div>
     </div>
+
+    <!-- IMAGE EDITOR (js/image-edit.js, Phase I)  -->
+    <div id="imageTool" class="tool-view ed-view"></div>
 
     <!-- ========================================== -->
     <!-- TOOL 4: EXCEL EDITING (prototype)           -->
@@ -1129,7 +1133,7 @@
         // Each tool's code loads and starts the first time the tool is shown (a click, its #hash, or another tool
         // handing it a file), once. startTool(id) resolves to what the tool's start returns (the Markdown editor's
         // { open, isDirty }, the Excel and Word editor modules). If loading fails (no connection), the next try loads again.
-        let md = null;
+        let md = null; let img = null;
         const TOOLS = {
             homeTool: () => import('./js/home.js').then((m) => m.openHome($('homeTool'), { open: showById, openFiles, continueDraft })),
             svgTool: () => import('./js/chart.js').then((m) => m.openChart($('svgTool'))),
@@ -1139,6 +1143,7 @@
                 ({ openPdfEditor, MAX_BYTES, WARN_BYTES } = mk); ({ pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts } = tx);
                 siteFont = rt.siteFont; SITE_FONTS = new Set(Object.keys(rt.FACES).map(fontKey));
             }),
+            imageTool: () => import('./js/image-edit.js').then((m) => (img = m.openImage($('imageTool'), { download, drafts }))),
             xlsxTool: () => import('./js/xlsx-edit.js'),
             docxTool: () => import('./js/docx-edit.js'),
             mdTool: () => import('./js/md-edit.js').then((m) => (md = m.openMd($('mdTool'), { download, zip: zipLib }))),
@@ -1169,9 +1174,10 @@
         // so it opens exactly as if picked there. Several PDFs go to Organise PDFs.
         const ext = (f) => (/\.([^.]+)$/.exec(f.name)?.[1] || '').toLowerCase();
         const TYPE_TOOL = { pdf: ['pdfTool', 'pdfFileInput'], xlsx: ['xlsxTool', 'xlsxFileInput'], xls: ['svgTool', 'fileInput'], csv: ['svgTool', 'fileInput'],
-            docx: ['docxTool', 'docxFileInput'], md: ['mdTool', 'mdFile'], markdown: ['mdTool', 'mdFile'], txt: ['mdTool', 'mdFile'] };
+            docx: ['docxTool', 'docxFileInput'], md: ['mdTool', 'mdFile'], markdown: ['mdTool', 'mdFile'], txt: ['mdTool', 'mdFile'],
+            png: ['imageTool', 'imgFile'], jpg: ['imageTool', 'imgFile'], jpeg: ['imageTool', 'imgFile'], heic: ['imageTool', 'imgFile'], heif: ['imageTool', 'imgFile'] };
         const feed = (input, files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files; input.dispatchEvent(new Event('change')); };
-        const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files.</p>';
+        const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files, and PNG and JPG pictures.</p>';
         async function openFiles(files) {
             if (files.length > 1) {
                 const pdfs = files.every((f) => ext(f) === 'pdf');
@@ -1209,6 +1215,7 @@
         // Continue a draft listed on the start page.
         async function continueDraft(d) {
             if (d.kind === 'xlsx' || d.kind === 'docx') { showById(`${d.kind}Tool`); officeDraft[d.kind](d.key, d.name); return; }
+            if (d.kind === 'image') { showById('imageTool'); try { (await startTool('imageTool')).openDraft(d.key, d.name); } catch { /* startTool has said so */ } return; }
             if (d.kind === 'md') {
                 showById('mdTool');
                 const m = await startTool('mdTool'); let text = null;
@@ -1227,6 +1234,7 @@
             wordTool: ['A Word table from an Excel sheet', 'table docx copy ตาราง word xlsx'],
             ganttTool: ['A Gantt chart or timeline from tasks', 'timeline schedule plan แผนงาน ตารางเวลา'],
             pdfTool: ['Text boxes, highlights, edit text; PDF to Word or Markdown', 'annotate highlight sign edit pdf ocr word markdown แก้ pdf'],
+            imageTool: ['Text, arrows, highlights and a signature on a PNG or JPG', 'image picture photo screenshot png jpg jpeg annotate sign รูป ภาพ ภาพหน้าจอ'],
             docxTool: ['Edit a .docx in its own layout', 'docx word document เอกสาร'],
             xlsxTool: ['Cells and live formulas in an .xlsx', 'spreadsheet formula xlsx excel ตาราง สูตร'],
             mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
@@ -1241,6 +1249,7 @@
             ['Chart from Excel: try the example', 'A monthly budget and actual', 'svgTool', then('svgTool', click('#chartExample'))],
             ['Gantt chart: load the example tasks', 'Replaces the tasks in the table, after asking', 'ganttTool', then('ganttTool', click('#gcExample'))],
             ['PDF markup: open a PDF…', 'Choose a PDF on this device', 'pdfTool', () => { showById('pdfTool'); $('pdfFileInput').click(); }],
+            ['Image editor: open a picture…', 'Choose a PNG or JPG on this device', 'imageTool', then('imageTool', click('#imgFile'))],
             ['Excel editor: open a workbook…', 'Choose an .xlsx on this device', 'xlsxTool', () => { showById('xlsxTool'); $('xlsxFileInput').click(); }],
             ['Excel editor: check the workbook', 'Formula errors, numbers stored as text, short SUM ranges', 'xlsxTool', then('xlsxTool', () => { const b = document.querySelector('#xe-check'); if (b) b.click(); else $('xlsxFileInput').click(); })],
             ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
@@ -1286,7 +1295,7 @@
             walk(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(walk))).observe(document.body, { childList: true, subtree: true });
         }
 
-        addEventListener('beforeunload', (e) => { if (editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty()) e.preventDefault(); }); // only tools that have started can have changes
+        addEventListener('beforeunload', (e) => { if (editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty() || img?.isDirty()) e.preventDefault(); }); // only tools that have started can have changes
     </script>
 </body>
 </html>

@@ -386,8 +386,8 @@ export function noticeBox(title, html, buttons = [{ v: true, label: 'OK', primar
     const done = (v) => { back.remove(); removeEventListener('keydown', key, true); before?.focus?.({ preventScroll: true }); resolve(v); };
     const key = (e) => {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); done(none); }
-      if (e.key === 'Tab') { // keep the focus on the window's buttons
-        const bs = [...back.querySelectorAll('button')]; const i = bs.indexOf(document.activeElement);
+      if (e.key === 'Tab') { // keep the focus in the window (its buttons, and any control in its text)
+        const bs = [...back.querySelectorAll('button, input, select, textarea')]; const i = bs.indexOf(document.activeElement);
         e.preventDefault(); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
       }
     };

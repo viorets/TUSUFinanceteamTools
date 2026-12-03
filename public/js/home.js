@@ -15,6 +15,7 @@ const ROWS = [
   ]],
   ['An edited document', [
     ['pdf', 'pdfTool', 'Marked-up PDF', 'text boxes, highlights, edit text'],
+    ['image', 'imageTool', 'Marked-up picture', 'PNG or JPG · text, arrows, a signature'],
     ['docx', 'docxTool', 'Word document', 'edit a .docx in its own layout · beta'],
     ['xlsx', 'xlsxTool', 'Excel workbook', 'cells and live formulas · beta'],
     ['md', 'mdTool', 'Text and to-do lists', 'Markdown → .md, Word, PDF'],
@@ -24,7 +25,7 @@ const ROWS = [
     ['rename', 'renameTool', 'Renamed files', 'by rules or a name list · ZIP'],
   ]],
 ];
-const TOOL_OF = { xlsx: 'Excel', docx: 'Word', md: 'Markdown', pdf: 'PDF' };
+const TOOL_OF = { xlsx: 'Excel', docx: 'Word', md: 'Markdown', pdf: 'PDF', image: 'Image' };
 
 // A picture file from this site, placed inline. Scripts and event attributes are removed all the same.
 function inlineSvg(text) {
@@ -58,7 +59,7 @@ async function officeDrafts() {
   if (!db) return [];
   return new Promise((res) => {
     const out = []; const tx = db.transaction('files', 'readonly'); const cur = tx.objectStore('files').openCursor();
-    cur.onsuccess = () => { const c = cur.result; if (!c) return; const m = /^(xlsx|docx):(.+):(\d+)$/.exec(c.key); if (m) out.push({ kind: m[1], name: m[2], key: c.key, at: c.value?.at || 0 }); c.continue(); };
+    cur.onsuccess = () => { const c = cur.result; if (!c) return; const m = /^(xlsx|docx|image):(.+):(\d+)$/.exec(c.key); if (m) out.push({ kind: m[1], name: m[2], key: c.key, at: c.value?.at || 0 }); c.continue(); };
     tx.oncomplete = () => res(out); tx.onerror = () => res(out);
   });
 }
@@ -88,9 +89,9 @@ export function openHome(root, { open, openFiles, continueDraft }) {
   root.innerHTML = `<div class="hm">
     <div class="hm-top">
       <div><h2 class="hm-title">What do you want to make?</h2><p class="hm-lead">Pick the result. Files stay on this device.</p></div>
-      <label class="hm-drop" tabindex="0"><input type="file" id="hmFile" multiple accept=".pdf,.xlsx,.xls,.csv,.docx,.md,.markdown,.txt" hidden>
+      <label class="hm-drop" tabindex="0"><input type="file" id="hmFile" multiple accept=".pdf,.xlsx,.xls,.csv,.docx,.md,.markdown,.txt,.png,.jpg,.jpeg,.heic,.heif" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        <span class="hm-dl"><b>Drop a file here, or choose one</b><small>PDF, Excel, Word or Markdown opens in the right tool</small></span></label>
+        <span class="hm-dl"><b>Drop a file here, or choose one</b><small>PDF, Excel, Word, Markdown or a picture opens in the right tool</small></span></label>
     </div>
     ${ROWS.map(([title, cards], r) => `<h3 class="hm-h">${title}</h3><div class="hm-row hm-r${cards.length}${r === ROWS.length - 1 ? ' hm-last' : ''}">
       ${cards.map(([pic, tool, name, note]) => `<a class="hm-card" href="#${tool.replace(/Tool$/, '')}" data-tool="${tool}"><span class="hm-pv" data-pic="${pic}"></span><b>${name}</b><span class="hm-note">${note}</span></a>`).join('')}

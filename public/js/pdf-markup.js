@@ -243,15 +243,19 @@ const exec = (cmd, v = null) => { try { return document.execCommand(cmd, false, 
 // t(en, th) translates labels. Resolves an editor handle { marks(), isDirty(), exportPdf() }.
 // defaults (admin console, v2.13): { size, textColor, shapeColor, font } of new text boxes and shapes; TEXT where not given.
 // editText: the Edit text tool (and its OCR of scanned or damaged pages, when ocr is on). Feedback turns both off.
-export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) => en, onDraft = () => {}, onStatus = () => {}, defaults = {}, maxBytes = MAX_BYTES, editText = true, ocr = true, fonts = FONTS }) {
+// doc and kind (Phase I): a ready document instead of bytes. kind 'image' is a picture from js/image-page.js imageDoc():
+// no Edit text and no OCR, no added pages, Highlight is a box dragged on the picture, and exportImage() draws the marks
+// onto the picture's own pixels.
+export async function openPdfEditor(root, { bytes = null, doc: given = null, kind = 'pdf', name, draft = null, t = (en) => en, onDraft = () => {}, onStatus = () => {}, defaults = {}, maxBytes = MAX_BYTES, editText = true, ocr = true, fonts = FONTS }) {
+  const isImg = kind === 'image'; if (isImg) { editText = false; ocr = false; }
   const textSize = defaults.size || TEXT.size;
   // fonts: the font menu (Feedback shows four); fonts added from this computer before come after them
   const userFonts = (await loadUserFonts()).filter((f) => !fonts.includes(f));
   const fontOptions = (sel) => [...fonts, ...userFonts].map((f) => `<option ${f === sel ? 'selected' : ''}>${f}</option>`).join('');
   const font0 = fonts.includes(defaults.font) || userFonts.includes(defaults.font) ? defaults.font : fonts.includes(TEXT.font) ? TEXT.font : fonts[0];
   const limit = Math.round(maxBytes / 1048576);
-  if (bytes.byteLength > maxBytes) throw new Error(t(`This file is over ${limit} MB, so it cannot be marked. Open it in Drive instead.`, `ไฟล์ใหญ่เกิน ${limit} MB จึงทำเครื่องหมายไม่ได้ กรุณาเปิดใน Drive`));
-  root.innerHTML = `<div class="mk" data-tool="select"><div class="mk-bar" role="toolbar" aria-label="${t('PDF tools', 'เครื่องมือ PDF')}">
+  if (bytes && bytes.byteLength > maxBytes) throw new Error(t(`This file is over ${limit} MB, so it cannot be marked. Open it in Drive instead.`, `ไฟล์ใหญ่เกิน ${limit} MB จึงทำเครื่องหมายไม่ได้ กรุณาเปิดใน Drive`));
+  root.innerHTML = `<div class="mk" data-tool="select"><div class="mk-bar" role="toolbar" aria-label="${isImg ? t('Image tools', 'เครื่องมือรูปภาพ') : t('PDF tools', 'เครื่องมือ PDF')}">
       <div class="mk-tools">${TOOLS.filter(([k]) => editText || k !== 'edit').map(([k, en, th, ten, tth]) => `<button type="button" data-tool="${k}" aria-pressed="false"${ten ? ` title="${t(ten, tth)}" aria-label="${t(ten, tth)}"` : ''}>${t(en, th)}</button>`).join('')}</div>
       <div class="mk-g mk-g-text">
         <div class="mk-fmt" role="group" aria-label="${t('Text format', 'รูปแบบตัวอักษร')}">${FMT.map(([cmd, , face, en, th]) => `<button type="button" data-fmt="${cmd}" aria-pressed="false" title="${t(en, th)}" aria-label="${t(en, th)}">${face}</button>`).join('')}</div>
@@ -269,9 +273,10 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
         <span class="mk-trc" role="group" aria-label="${t('Rows and columns', 'แถวและคอลัมน์')}">${TABLE_RC.map(([k, en, th]) => `<button type="button" data-trc="${k}">${t(en, th)}</button>`).join('')}</span>
       </div>
       <div class="mk-g mk-g-hl">
-        <button type="button" id="mk-hl" class="mk-hl-btn">${t('Highlight selection', 'ไฮไลต์ข้อความที่เลือก')}</button>
+        <button type="button" id="mk-hl" class="mk-hl-btn"${isImg ? ' hidden' : ''}>${t('Highlight selection', 'ไฮไลต์ข้อความที่เลือก')}</button>
         <label class="mk-ctl">${t('Highlight colour', 'สีไฮไลต์')} <span><input type="color" id="mk-hc" value="${HIGHLIGHT}"></span></label>
         <label class="mk-ctl">${t('Opacity', 'ความทึบ')} <span><input type="range" id="mk-o" min="10" max="100" step="5" value="${HL_OPACITY * 100}"><output id="mk-ov">${HL_OPACITY * 100}%</output></span></label>
+        ${isImg ? `<span class="mk-sthint mk-hlhint">${t('Drag over the picture to highlight it', 'ลากบนรูปเพื่อไฮไลต์')}</span>` : ''}
       </div>
       <div class="mk-g mk-g-stamp">
         <button type="button" id="mk-stadd" class="mk-stadd">${t('Add image…', 'เพิ่มรูป…')}</button><input type="file" id="mk-stfile" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden>
@@ -280,13 +285,13 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
         <span class="mk-sthint" id="mk-sthint"></span>
       </div>
       <span class="mk-grow"></span>
-      ${viewBar('mk', t, { open: true, help: true, pages: true })}${iconBtn('mk-addpage', t('Add a blank page after this one (the same size)', 'เพิ่มหน้าว่างต่อจากหน้านี้ (ขนาดเดียวกัน)'), ADD_PAGE_ICON)}${iconBtn('mk-reset', t('Reset edits: remove every mark (Undo brings them back)', 'ล้างการแก้ไข: ลบเครื่องหมายทั้งหมด (เลิกทำเพื่อนำกลับมา)'), RESET_ICON)}
+      ${viewBar('mk', t, { open: true, help: true, pages: !isImg })}${isImg ? '' : iconBtn('mk-addpage', t('Add a blank page after this one (the same size)', 'เพิ่มหน้าว่างต่อจากหน้านี้ (ขนาดเดียวกัน)'), ADD_PAGE_ICON)}${iconBtn('mk-reset', t('Reset edits: remove every mark (Undo brings them back)', 'ล้างการแก้ไข: ลบเครื่องหมายทั้งหมด (เลิกทำเพื่อนำกลับมา)'), RESET_ICON)}
       <span class="mk-emode" role="group" aria-label="${t('New text in Edit text', 'ข้อความใหม่ในการแก้ข้อความ')}"><button type="button" data-emode="edit" title="${t('New text takes the format of the paragraph', 'ข้อความใหม่ใช้รูปแบบเดิมของย่อหน้า')}">${t('Edit', 'แก้ไข')}</button><button type="button" data-emode="markup" title="${t('New text takes your text colour, so the changes stand out', 'ข้อความใหม่ใช้สีข้อความของคุณ ให้เห็นการแก้ไขชัด')}">${t('Markup', 'มาร์กอัป')}</button></span>
       <p class="mk-caution" role="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>${t('Edit text: the text below an edit does not move. A longer edit can overlap it (amber outline); a shorter one leaves a gap.', 'แก้ข้อความ: ข้อความด้านล่างจะไม่เลื่อนตาม ถ้าแก้ให้ยาวขึ้นอาจทับข้อความด้านล่าง (กรอบสีส้ม) ถ้าสั้นลงจะเหลือช่องว่าง')}</span></p>
     </div><div class="mk-pages" id="mk-pages"><p class="mk-wait">${t('Loading…', 'กำลังโหลด…')}</p></div></div>`;
-  const [pdfjs, PDFLib] = await loadLibs();
+  let [pdfjs, PDFLib] = isImg ? [null, null] : await loadLibs(); // a picture needs pdf-lib only for its PDF download
   await loadFonts([font0, ...(draft || []).filter((m) => m.type === 'text').map(fontOf)]);
-  const doc = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
+  const doc = given || await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
   const formDoc = !!(await doc.getFieldObjects().catch(() => null)); // fields are drawn as inputs, not on the canvas
   const canva = madeByCanva(doc); // Canva PDFs can lose tone marks: such pages are read by OCR for Edit text
   const mk = root.querySelector('.mk');
@@ -344,11 +349,12 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     const k = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PX / (vp.width * vp.height)));
     const c = document.createElement('canvas');
     c.width = Math.floor(vp.width * k); c.height = Math.floor(vp.height * k);
-    p.task = p.page.render({ canvasContext: c.getContext('2d'), viewport: vp, transform: k !== 1 ? [k, 0, 0, k, 0, 0] : null, annotationMode: formDoc ? pdfjs.AnnotationMode.ENABLE_FORMS : pdfjs.AnnotationMode.ENABLE });
+    p.task = p.page.render({ canvasContext: c.getContext('2d'), viewport: vp, transform: k !== 1 ? [k, 0, 0, k, 0, 0] : null, annotationMode: pdfjs ? (formDoc ? pdfjs.AnnotationMode.ENABLE_FORMS : pdfjs.AnnotationMode.ENABLE) : undefined });
     try { await p.task.promise; } catch { c.width = c.height = 0; return; } // cancelled
     if (gen !== p.gen) { c.width = c.height = 0; return; }
     const old = p.canvas; p.canvas = c; old.replaceWith(c); old.width = old.height = 0;
     p.done = scale;
+    if (isImg) return; // a picture has no text layer
     try {
       const tl = document.createElement('div'); tl.className = 'textLayer';
       await new pdfjs.TextLayer({ textContentSource: p.page.streamTextContent(), container: tl, viewport: vp }).render();
@@ -667,6 +673,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
 
   const setTool = (k) => {
     editingBox()?.blur();
+    const et = editingTable(); if (et) closeTable(et); // its typed cells are kept before the page is drawn again
     st.tool = k;
     root.querySelectorAll('button[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === k)));
     mk.dataset.tool = k;
@@ -838,7 +845,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
 
   // ---------- add a page ----------
   // A blank page after the page at the top of the view, the size of that page; marks on later pages move with them.
-  $('#mk-addpage').onclick = () => {
+  if (!isImg) $('#mk-addpage').onclick = () => {
     editingBox()?.blur(); if (editingTable()) document.activeElement?.blur();
     const at = (nav?.current?.() ?? pages.length - 1) + 1; const ref = pages[at - 1] || pages[0];
     snapshot();
@@ -992,7 +999,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
   // Apple Pencil (from TUSUFinanceFeedback): once a pen has been used, finger touches no longer draw (a resting palm
   // would); switch to Select to scroll by finger. A touch during a pen stroke is the palm: it is ignored.
   let penSeen = false;
-  const penOnly = () => penSeen && ['pen', 'line', 'arrow', 'rect'].includes(st.tool);
+  const penOnly = () => penSeen && ['pen', 'line', 'arrow', 'rect', ...(isImg ? ['highlight'] : [])].includes(st.tool);
   // The ignored palm still made Safari select text or the whole page on a long press: its touch is cancelled too.
   pagesEl.addEventListener('touchstart', (e) => {
     if (drag?.ptype === 'pen' || (penOnly() && e.target.closest?.('.mk-page'))) e.preventDefault();
@@ -1018,7 +1025,14 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     const tgt = ed || edT ? document.elementFromPoint(e.clientX, e.clientY) : e.target; // the open box or table was redrawn
     const pel = tgt?.closest('.mk-page'); if (!pel) return;
     const p = pages[+pel.dataset.page]; const pt = at(p, e);
-    if (st.tool === 'highlight') return; // the text layer selects; pointerup turns the selection into a highlight
+    if (st.tool === 'highlight' && !isImg) return; // the text layer selects; pointerup turns the selection into a highlight
+    if (st.tool === 'highlight') { // a picture has no text: drag a box; the same highlight mark as over a PDF's words
+      snapshot();
+      const m = { id: uid(), page: +pel.dataset.page, type: 'highlight', rects: [[pt[0], pt[1], 0, 0]], color: st.hlColor, opacity: st.hlOpacity };
+      st.marks.push(m); drag = { kind: 'draw', p, start: pt, m, id: e.pointerId, ptype: e.pointerType };
+      pel.setPointerCapture(e.pointerId); e.preventDefault(); paint();
+      return;
+    }
     if (st.tool === 'table') { // tap a table to type in its cells; tap the page for a new table there
       const hit = tgt.closest('.mk-table'); const cell = tgt.closest('.mk-tc'); const rc = cell ? [+cell.dataset.r, +cell.dataset.c] : [0, 0];
       if (hit) { openOnTap(e, () => { st.sel = hit.dataset.id; paint(); editTable(p, hit.dataset.id, rc); }); e.preventDefault(); return; }
@@ -1107,6 +1121,8 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
       let w = pt[0] - drag.start[0], h = pt[1] - drag.start[1];
       if (e.shiftKey) { const s = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * s; h = Math.sign(h || 1) * s; }
       m.x = Math.min(drag.start[0], drag.start[0] + w); m.y = Math.min(drag.start[1], drag.start[1] + h); m.w = Math.abs(w); m.h = Math.abs(h);
+    } else if (m.type === 'highlight') {
+      const [sx, sy] = drag.start; m.rects = [[Math.min(sx, pt[0]), Math.min(sy, pt[1]), Math.abs(pt[0] - sx), Math.abs(pt[1] - sy)]];
     } else m.b = snap(drag.start, pt, e.shiftKey);
     paint();
   });
@@ -1114,7 +1130,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     if (!drag || e.pointerId !== drag.id) return;
     const { m, kind, moved } = drag; drag = null;
     if ((kind === 'move' || kind === 'resize') && !moved) { st.undo.pop(); return; } // a click that only selected
-    const tiny = (m.type === 'rect' && m.w < 2 && m.h < 2) || ((m.type === 'line' || m.type === 'arrow') && Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) < 2) || (m.type === 'pen' && m.pts.length < 2);
+    const tiny = (m.type === 'rect' && m.w < 2 && m.h < 2) || ((m.type === 'line' || m.type === 'arrow') && Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) < 2) || (m.type === 'pen' && m.pts.length < 2) || (m.type === 'highlight' && (m.rects[0][2] < 2 || m.rects[0][3] < 2));
     if (kind === 'draw' && tiny) { st.marks = st.marks.filter((x) => x !== m); st.undo.pop(); paint(); return; }
     changed();
   };
@@ -1135,7 +1151,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
   // highlight mark (boxes over those words); inside a text box it is those characters. A mouse highlights on release;
   // touch and Apple Pencil (iPad, v2.13) select with the handles first, then press "Highlight selection"
   // (Safari sends no mouseup after a long-press selection).
-  pagesEl.addEventListener('mouseup', () => { if (st.tool === 'highlight') highlightSelection(); });
+  pagesEl.addEventListener('mouseup', () => { if (st.tool === 'highlight' && !isImg) highlightSelection(); });
   $('#mk-hl').onclick = highlightSelection;
   $('#mk-hl').onpointerdown = (e) => e.preventDefault(); // keep the text selection
   $('#mk-hl').onmousedown = (e) => e.preventDefault();
@@ -1406,26 +1422,10 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
       if (m.type === 'table') {
         // As on screen: each cell's fill, then its borders (a double border is two thin lines), then its text as real
         // text in the cell's width (a font that cannot be embedded is drawn as a picture).
-        const el = pv.boxes.querySelector(`[data-id="${m.id}"]`); if (!el) continue;
-        const pr = pv.el.getBoundingClientRect(); const u = (v) => v / pv.scale; const L = looks(m.rows, m.o);
-        const box = (n) => { const r = n.getBoundingClientRect(); return [u(r.left - pr.left), u(r.top - pr.top), u(r.width), u(r.height)]; };
-        const tds = [...el.querySelectorAll('td')]; const lk = (td) => L[+td.dataset.r][+td.dataset.c];
-        tds.forEach((td) => { const x = lk(td); if (!x.bg) return; const [l, tp, w, h] = box(td); const a = P([l - 0.2, tp + h + 0.2]); pg.drawRectangle({ x: a.x, y: a.y, width: w + 0.4, height: h + 0.4, color: hex(x.bg) }); }); // a hair wider: no seams between fills
-        tds.forEach((td) => {
-          const x = lk(td); const [l, tp, w, h] = box(td); const ends = [[[l, tp], [l + w, tp]], [[l + w, tp], [l + w, tp + h]], [[l, tp + h], [l + w, tp + h]], [[l, tp], [l, tp + h]]];
-          x.b.forEach((css, i) => {
-            const b = css && /([\d.]+)pt (\w+) #([0-9a-f]{6})/i.exec(css); if (!b) return;
-            const [a0, a1] = ends[i]; const wd = +b[1]; const c = hex(`#${b[3]}`); const sq = { lineCap: LineCapStyle.Projecting };
-            if (b[2] !== 'double') { pg.drawLine({ start: P(a0), end: P(a1), thickness: wd, color: c, ...sq }); return; }
-            const o = wd / 3; const [dx, dy] = i % 2 ? [o, 0] : [0, o];
-            [-1, 1].forEach((k) => pg.drawLine({ start: P([a0[0] + k * dx, a0[1] + k * dy]), end: P([a1[0] + k * dx, a1[1] + k * dy]), thickness: o, color: c, ...sq }));
-          });
-        });
-        for (const td of tds) {
-          const x = lk(td); const d = td.querySelector('.mk-tc'); if (!d || !x.text.trim()) continue;
-          const [l, tp, w] = box(d);
-          const tm = { id: '', type: 'text', x: l, y: tp, size: m.size, font: m.font, color: x.color, align: x.align === 'right' ? 'right' : undefined, wrap: w,
-            runs: wrapRunsIn(d, [{ t: x.caps ? x.text.toUpperCase() : x.text, ...(x.bold ? { b: 1 } : {}) }]) };
+        const parts = tableParts(m, pv); if (!parts) continue;
+        parts.fills.forEach((f) => { const a = P([f.x, f.y + f.h]); pg.drawRectangle({ x: a.x, y: a.y, width: f.w, height: f.h, color: hex(f.color) }); });
+        parts.lines.forEach((l) => pg.drawLine({ start: P(l.a), end: P(l.b), thickness: l.w, color: hex(l.color), lineCap: LineCapStyle.Projecting }));
+        for (const tm of parts.texts) {
           if (writer && await writer.draw(pg, tm, (xx, yy) => P([xx, yy]), { lineHeight: TEXT.lineHeight, fontFamily: fontOf })) continue;
           const png = await textPng(tm); const img = await out.embedPng(png.bytes); const a = P([tm.x, tm.y - png.oy + png.h]);
           pg.drawImage(img, { x: a.x, y: a.y, width: png.w, height: png.h });
@@ -1457,6 +1457,80 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     return out.save();
   }
   let exportNotes = [];
+  // A table's parts in page units, from the table as drawn on screen: cell fills (a hair wider, so no seams show), border
+  // lines (a double border is two thin lines; square ends) and each cell's text as a text mark in the cell's width.
+  // Both exports draw these, so the PDF and the picture cannot drift apart.
+  function tableParts(m, pv) {
+    const el = pv.boxes.querySelector(`[data-id="${m.id}"]`); if (!el) return null;
+    const pr = pv.el.getBoundingClientRect(); const u = (v) => v / pv.scale; const L = looks(m.rows, m.o);
+    const box = (n) => { const r = n.getBoundingClientRect(); return [u(r.left - pr.left), u(r.top - pr.top), u(r.width), u(r.height)]; };
+    const tds = [...el.querySelectorAll('td')]; const lk = (td) => L[+td.dataset.r][+td.dataset.c];
+    const fills = []; const lines = []; const texts = [];
+    tds.forEach((td) => { const x = lk(td); if (!x.bg) return; const [l, tp, w, h] = box(td); fills.push({ x: l - 0.2, y: tp - 0.2, w: w + 0.4, h: h + 0.4, color: x.bg }); });
+    tds.forEach((td) => {
+      const x = lk(td); const [l, tp, w, h] = box(td); const ends = [[[l, tp], [l + w, tp]], [[l + w, tp], [l + w, tp + h]], [[l, tp + h], [l + w, tp + h]], [[l, tp], [l, tp + h]]];
+      x.b.forEach((css, i) => {
+        const b = css && /([\d.]+)pt (\w+) #([0-9a-f]{6})/i.exec(css); if (!b) return;
+        const [a0, a1] = ends[i]; const wd = +b[1]; const color = `#${b[3]}`;
+        if (b[2] !== 'double') { lines.push({ a: a0, b: a1, w: wd, color }); return; }
+        const o = wd / 3; const [dx, dy] = i % 2 ? [o, 0] : [0, o];
+        [-1, 1].forEach((k) => lines.push({ a: [a0[0] + k * dx, a0[1] + k * dy], b: [a1[0] + k * dx, a1[1] + k * dy], w: o, color }));
+      });
+    });
+    for (const td of tds) {
+      const x = lk(td); const d = td.querySelector('.mk-tc'); if (!d || !x.text.trim()) continue;
+      const [l, tp, w] = box(d);
+      texts.push({ id: '', type: 'text', x: l, y: tp, size: m.size, font: m.font, color: x.color, align: x.align === 'right' ? 'right' : undefined, wrap: w,
+        runs: wrapRunsIn(d, [{ t: x.caps ? x.text.toUpperCase() : x.text, ...(x.bold ? { b: 1 } : {}) }]) });
+    }
+    return { fills, lines, texts };
+  }
+
+  // The picture with its marks drawn onto its own pixels, at its own size (Phase I). Unmarked pixels and transparency
+  // stay as they were in a PNG; a JPG gets white under transparent areas. Marks go in exportPdf's order: highlights
+  // first (multiply), then the rest. Text is the same 4× picture of the text box as in the PDF (textPng).
+  async function exportImage(type = 'image/png', quality = 0.92) {
+    document.activeElement?.blur?.();
+    const img = doc.image; const pv = pages[0]; if (!img || !pv) throw new Error('No picture is open.');
+    await loadFonts(st.marks.filter((m) => m.type === 'text' || m.type === 'table').map(fontOf));
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const ctx = c.getContext('2d');
+    if (type === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(img.bitmap, 0, 0);
+    const k = img.width / pv.w; ctx.scale(k, k); // page units → pixels
+    const stroke = (pts, w, color, cap = 'round') => { ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach((q) => ctx.lineTo(...q)); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.lineCap = cap; ctx.lineJoin = 'round'; ctx.stroke(); };
+    const picture = async (bytes) => createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const drawText = async (tm) => { const png = await textPng(tm); const b = await picture(png.bytes); ctx.drawImage(b, tm.x, tm.y - png.oy, png.w, png.h); b.close(); };
+    const order = [...st.marks.filter((m) => m.type === 'highlight'), ...st.marks.filter((m) => m.type !== 'highlight')].filter((m) => m.page === 0);
+    for (const m of order) {
+      if (m.type === 'highlight') {
+        ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = m.opacity ?? HL_OPACITY; ctx.fillStyle = m.color || HIGHLIGHT;
+        m.rects.forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h)); ctx.restore();
+      }
+      if (m.type === 'pen') { ctx.fillStyle = m.color; ctx.fill(new Path2D(inkPath(m))); }
+      if (m.type === 'line' || m.type === 'arrow') stroke([m.a, m.b], m.width, m.color);
+      if (m.type === 'arrow') { const [tip, p1, p2] = arrowHead(m.a, m.b, m.width); stroke([p1, tip, p2], m.width, m.color); }
+      if (m.type === 'rect') stroke([[m.x, m.y], [m.x + m.w, m.y], [m.x + m.w, m.y + m.h], [m.x, m.y + m.h], [m.x, m.y]], m.width, m.color);
+      if (m.type === 'image') { const b = await createImageBitmap(await (await fetch(m.src)).blob()); ctx.drawImage(b, m.x, m.y, m.w, m.h); b.close(); }
+      if (m.type === 'table') {
+        const parts = tableParts(m, pv); if (!parts) continue;
+        parts.fills.forEach((f) => { ctx.fillStyle = f.color; ctx.fillRect(f.x, f.y, f.w, f.h); });
+        parts.lines.forEach((l) => stroke([l.a, l.b], l.w, l.color, 'square'));
+        for (const tm of parts.texts) await drawText(tm);
+      }
+      if (m.type === 'text' && m.text.trim()) await drawText({ ...m, runs: m.wrap ? wrapRuns(m) : runsOf(m) });
+    }
+    const blob = await new Promise((res) => c.toBlob(res, type, quality)); c.width = c.height = 0;
+    if (!blob) throw new Error('The picture could not be made: it may be too large for this browser.');
+    return blob;
+  }
+  // The marked picture on one PDF page the size of the page on screen (js/image-page.js unitFor), for Download > PDF.
+  async function exportImagePdf() {
+    if (!PDFLib) [pdfjs, PDFLib] = await loadLibs();
+    const png = new Uint8Array(await (await exportImage('image/png')).arrayBuffer());
+    const out = await PDFLib.PDFDocument.create(); const im = await out.embedPng(png); const pv = pages[0];
+    out.addPage([pv.w, pv.h]).drawImage(im, { x: 0, y: 0, width: pv.w, height: pv.h });
+    return out.save();
+  }
   // The form's values into out. Not flattened: the fields keep working (text in Thai gets Sarabun, and NeedAppearances
   // asks the viewer to redraw it with its own shaping). Flattened: the fields become part of the page; text answers
   // are written as real text with js/pdf-realtext.js (Thai shaped as on screen), the rest keep their look.
@@ -1545,7 +1619,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     hit[0].scrollIntoView({ block: 'center', behavior: 'auto' });
     setTimeout(() => hit.forEach((sp) => sp.classList.remove('mk-hit')), 4000);
   }
-  return { marks: () => structuredClone(st.marks), isDirty: () => st.dirty, clean: () => { st.dirty = false; }, exportPdf, notes: () => exportNotes, name, doc, goTo, formFields: new Set(fields.map((f) => f.name)).size, formLeftOut: { sign: leftOut.sign.size, calc: leftOut.calc.size } };
+  return { marks: () => structuredClone(st.marks), isDirty: () => st.dirty, clean: () => { st.dirty = false; }, exportPdf, exportImage, exportImagePdf, kind, notes: () => exportNotes, name, doc, goTo, formFields: new Set(fields.map((f) => f.name)).size, formLeftOut: { sign: leftOut.sign.size, calc: leftOut.calc.size } };
 }
 
 // A text box drawn by the browser at 4x (so Thai vowels and tone marks are placed correctly), as PNG bytes, its size
