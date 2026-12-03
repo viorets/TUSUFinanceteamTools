@@ -157,6 +157,13 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 - Click anywhere on the formatted page and the cursor in the text moves to the same place (in a table, the same cell)
 - **Save draft** keeps the text in this browser by file name; **Download as** Markdown, a web page (.html), Word (.docx: headings, bold and italic, bullet and numbered lists, task items as ☐/☑, tables) or PDF (print); full screen keeps Save draft and Download in the toolbar
 - **Save as…** (File tab): Chrome and Edge ask for the folder and file name; other browsers download the file and say so
+- **Files in place** (Chrome and Edge on a computer; `public/js/md-files.js`): **Open…** keeps the file, and **Save** or Ctrl/⌘+S writes straight back to it. If another program changed the file after it was opened, Save asks first (save over it, or keep the file on disk). **Open folder…** lists the folder's .md and .txt files (subfolders too) at the side; they open as tabs, and a dot marks a tab with unsaved changes. Recent files and folders are listed in this browser; reopening one asks the browser for permission again. Safari and the iPad keep drafts and Download, and Ctrl/⌘+S saves a draft
+- **Side panel** (View > Side panel):
+  - **Outline** (`md-outline.js`): the headings; click one to go there in the text and on the page; fold a section to hide it on the page and its sub-headings in the outline (the text is not changed)
+  - **Tasks** (`md-todo.js`): "7 of 12 done" in the status line (click it to open the panel); the tasks grouped by heading; tick them here; **Only open tasks**; **Move done to the bottom** of each list, as one edit that Undo takes back; `@2026-11-20` shows as due, due soon or overdue
+  - **Prompt** (`md-prompt.js`): characters, words and an estimate of tokens (a rule of thumb, not a real tokenizer); a box for each `{{name}}` in the text, then **Copy filled prompt** (the text keeps its `{{names}}`); **Copy as plain text**; snippets kept in this browser, inserted at the cursor, with **Export…** and **Import…** as a JSON file to share through OneDrive
+  - **Files** (Chrome and Edge): open a file or a folder, the folder's files, and the recent list
+  - On 900 px and below the panel is a sheet at the bottom of the screen
 - Markdown is converted by [marked](https://marked.js.org/) (GitHub-flavoured) and cleaned by [DOMPurify](https://github.com/cure53/DOMPurify) before it is shown
 
 ## Pros and cons at a glance
@@ -168,7 +175,7 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 | PDF editing | Edit the PDF's own text (old words removed, Thai shaped); Thai rich text boxes, highlights, shapes, stamps and signatures, form filling, drafts, full screen; PDF text to Word or Markdown with tables and Thai repairs | Edited text does not move the text below; on scans, OCR can misread; 100 MB limit (slow above 12 MB on iPad); OCR is slower and can miss small tone marks; slides and posters convert roughly; a lone lost tone mark that leaves a real word (เสี่ยง → เสียง) is not detected |
 | Gantt Chart Creator | Quick Gantt or timeline from typed tasks or Excel; PNG/SVG match the preview | No dependencies or critical path; tasks stay in this browser |
 | Excel editing (beta) | Excel-like ribbon, live formulas, no size limit, Format as table, many export formats | Charts, images and pivot tables are dropped; filtered-out rows hidden on screen only |
-| Markdown editing | Fast writing with a live preview; Excel ranges paste as tables; .md, .html, Word, PDF downloads | PDF goes through the print window; images must be web addresses (no upload); the Word file keeps structure, not colours, links or images; Save as needs Chrome or Edge |
+| Markdown editing | Fast writing with a live preview; Excel ranges paste as tables; .md, .html, Word, PDF downloads | PDF goes through the print window; images must be web addresses (no upload); the Word file keeps structure, not colours, links or images; Save as, saving back to a file and folders need Chrome or Edge on a computer; the token count is an estimate; switching tabs starts a fresh Undo history |
 | Word editing (beta) | Document in its own formatting, safe text edits, custom styles, TOC with leaders; pages, headers and footers, page numbers | Pages break only between paragraphs and table rows; fields other than PAGE, NUMPAGES, IF and = show their last result; editing formatting near links or fields rebuilds the paragraph |
 
 Everything runs in the browser and needs the internet for its libraries. Drafts, saved styles and Gantt tasks live in this browser only; clearing the site's data deletes them. The full list is in the plan doc's "Pros and cons" tab.
@@ -215,7 +222,11 @@ public/models/ocr/                  # OpenThai OCR detection and Thai recognitio
 public/vendor/ort/                  # onnxruntime-web 1.20.1 (served from this site)
 public/js/themes.js                 # appearance (light/dark/device) and chart colour themes
 public/css/themes.css               # interface colours for light and dark
-public/js/md-edit.js                # Markdown editor (marked + DOMPurify)
+public/js/md-edit.js                # Markdown editor (marked + DOMPurify); tabs, Save in place, the side panel
+public/js/md-files.js               # Markdown editor: files and folders in place (File System Access API), recent handles
+public/js/md-todo.js                # Markdown editor: tasks, due dates, Move done to the bottom; the Tasks panel
+public/js/md-prompt.js              # Markdown editor: counts, token estimate, {{variables}}, plain text, snippets
+public/js/md-outline.js             # Markdown editor: the Outline panel and folding
 public/css/md-edit.css              # Markdown editor styles
 public/js/xlsx-edit.js              # Excel editor (ExcelJS)
 public/js/xlsx-relock.js            # puts sheet protection back after saving (from TUSUFinanceFeedback)
