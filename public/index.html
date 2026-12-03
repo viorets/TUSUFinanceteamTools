@@ -25,6 +25,7 @@
     <!-- PDF editor: text box fonts (Noto Sans Thai, Sarabun) and editor styles -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/markup.css">
+    <link rel="stylesheet" href="css/ocr.css">
     <link rel="stylesheet" href="css/office-edit.css">
     <link rel="stylesheet" href="css/view-tools.css">
     <link rel="stylesheet" href="css/gantt.css">
@@ -494,6 +495,7 @@
             <span class="tab-group" aria-hidden="true">Check</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="findTool" onclick="switchTab('findTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M8 10.5h5"/></svg><span>Find in files</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="compareTool" onclick="switchTab('compareTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M5.5 9h2M16.5 9h2M16.5 13h2"/></svg><span>Compare</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="ocrTool" onclick="switchTab('ocrTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 9h8M8 12h8M8 15h5"/></svg><span>OCR: text from scans</span></button>
             <span class="tab-group" aria-hidden="true">Batch</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Organise PDFs</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="renameTool" onclick="switchTab('renameTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h9"/><path d="m15.5 18.5 5-5-2-2-5 5-.6 2.6z"/></svg><span>Rename files</span></button>
@@ -642,6 +644,9 @@
             <p class="ed-status" id="pdfStatus" role="status"></p>
         </div>
     </div>
+
+    <!-- OCR TOOL (js/ocr.js, Phase O)             -->
+    <div id="ocrTool" class="tool-view ed-view"></div>
 
     <!-- IMAGE EDITOR (js/image-edit.js, Phase I)  -->
     <div id="imageTool" class="tool-view ed-view"></div>
@@ -1148,6 +1153,7 @@
             docxTool: () => import('./js/docx-edit.js'),
             mdTool: () => import('./js/md-edit.js').then((m) => (md = m.openMd($('mdTool'), { download, zip: zipLib }))),
             findTool: () => import('./js/find-files.js').then((m) => m.openFindFiles($('findTool'), { openAt })),
+            ocrTool: () => import('./js/ocr.js').then((m) => m.openOcr($('ocrTool'), { download, jszip: zipLib, openInMd: async (name, text) => { showById('mdTool'); const m2 = await startTool('mdTool'); m2?.open(name, text, `${name} from OCR`); } })),
             compareTool: () => import('./js/compare.js').then((m) => m.openCompare($('compareTool'), { download })),
             mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download })),
             renameTool: () => import('./js/batch-rename.js').then((m) => m.openBatchRename($('renameTool'), { download })),
@@ -1239,6 +1245,7 @@
             xlsxTool: ['Cells and live formulas in an .xlsx', 'spreadsheet formula xlsx excel ตาราง สูตร'],
             mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
             findTool: ['A word, a phrase or a figure in many files at once', 'search find folder grep figure amount ค้นหา หา ไฟล์ ตัวเลข'],
+            ocrTool: ['Text from scans, phone photos and screenshots: .txt, Word, Markdown', 'ocr scan photo screenshot text read thai อ่าน ข้อความ สแกน รูป ภาพ ถอดข้อความ'],
             compareTool: ['Two versions side by side: what changed in a budget or a document', 'compare diff versions changes track เปรียบเทียบ ฉบับ แก้ไข'],
             mergeTool: ['Merge, split, page numbers, smaller scans', 'merge combine join split extract page numbers compress smaller organise organize รวม แยก เลขหน้า ย่อ pdf'],
             renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
@@ -1254,6 +1261,7 @@
             ['Excel editor: check the workbook', 'Formula errors, numbers stored as text, short SUM ranges', 'xlsxTool', then('xlsxTool', () => { const b = document.querySelector('#xe-check'); if (b) b.click(); else $('xlsxFileInput').click(); })],
             ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
             ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
+            ['OCR: read text from a scan or photo…', 'PDF, PNG or JPG; several at once', 'ocrTool', then('ocrTool', () => document.querySelector('#ocrTool .vt-open .action-btn')?.click())],
             ['Find in files: add a folder…', 'Search every PDF, Word, Excel and text file in it', 'findTool', then('findTool', click('#ffDir'))],
             ['Organise PDFs: add PDFs…', 'Merge, split, number pages or make scans smaller', 'mergeTool', then('mergeTool', click('#mgFiles'))],
             ['Split a PDF…', 'Organise PDFs: one PDF into several', 'mergeTool', then('mergeTool', () => { const s = document.querySelector('#mgSplit'); s.value = 'ranges'; s.dispatchEvent(new Event('change')); click('#mgFiles')(); })],

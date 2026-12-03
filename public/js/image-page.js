@@ -40,7 +40,13 @@ export async function imageDoc(file) {
   const empty = { items: [], styles: {} };
   const page = {
     pageNumber: 1, rotate: 0, view: [0, 0, W, H],
-    getViewport: ({ scale = 1 } = {}) => ({ width: W * scale, height: H * scale, scale, rotation: 0, convertToViewportRectangle: ([a, b, c, d]) => [a * scale, b * scale, c * scale, d * scale] }),
+    // as pdf.js: PDF points have y up from the bottom; the viewport has y down from the top
+    getViewport: ({ scale = 1 } = {}) => ({
+      width: W * scale, height: H * scale, scale, rotation: 0, transform: [scale, 0, 0, -scale, 0, H * scale],
+      convertToViewportPoint: (x, y) => [x * scale, (H - y) * scale],
+      convertToPdfPoint: (x, y) => [x / scale, H - y / scale],
+      convertToViewportRectangle: ([a, b, c, d]) => [a * scale, (H - b) * scale, c * scale, (H - d) * scale],
+    }),
     // The picture drawn into the canvas, as pdf.js's render() does: a task with .promise and .cancel().
     render({ canvasContext: ctx, viewport, transform = null }) {
       let stop = false;

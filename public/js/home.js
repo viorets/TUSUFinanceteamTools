@@ -20,7 +20,8 @@ const ROWS = [
     ['xlsx', 'xlsxTool', 'Excel workbook', 'cells and live formulas · beta'],
     ['md', 'mdTool', 'Text and to-do lists', 'Markdown → .md, Word, PDF'],
   ]],
-  ['One result from many files', [
+  ['Text, and one result from many files', [
+    ['ocr', 'ocrTool', 'Text from a scan', 'OCR of a PDF or photo · .txt, Word'],
     ['merge', 'mergeTool', 'One PDF', 'merge, order and turn pages'],
     ['rename', 'renameTool', 'Renamed files', 'by rules or a name list · ZIP'],
   ]],

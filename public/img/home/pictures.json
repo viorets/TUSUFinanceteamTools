@@ -50,6 +50,11 @@
       "file": "image.svg",
       "source": "Claude (Opus 5.5), 2026-12-03",
       "prompt": "Same brief as the other cards: a photo (sky, sun, hills) with a dragged highlight box, a hand-drawn signature, and a teal arrow from a note box to the picture."
+    },
+    "ocr": {
+      "file": "ocr.svg",
+      "source": "Claude (Opus 5.5), 2026-12-03",
+      "prompt": "Same brief as the other cards: a grey scanned page inside a teal scanning frame, an arrow, and a clean page of typed lines."
     }
   }
 }
