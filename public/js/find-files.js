@@ -87,7 +87,8 @@ export function openFindFiles(root, { openAt = () => {} } = {}) {
     </div>
     <div class="main-content bt-main ff-main">
       <div class="bt-top"><div class="ff-q"><label class="vt-sr" for="ffQ">Find</label><input type="search" id="ffQ" placeholder="A word, a phrase or a figure: 1,250,000 also finds 1250000 and ๑,๒๕๐,๐๐๐" autocomplete="off" spellcheck="false">
-        <label class="ff-chk"><input type="checkbox" id="ffCase"> Match case</label></div>
+        <label class="ff-chk"><input type="checkbox" id="ffCase"> Match case</label>
+        <button type="button" class="gc-btn ff-qadd" id="ffAdd3">${BI.add}<span>Add files</span></button></div>
         <div class="ff-prog" id="ffProg" hidden></div><p class="gc-status" id="ffStatus" role="status"></p></div>
       <div class="ff-results" id="ffResults" hidden></div>
       <div class="cx-empty" id="ffEmpty"><svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M8 10.5h5"/></svg>
@@ -100,7 +101,7 @@ export function openFindFiles(root, { openAt = () => {} } = {}) {
   // files: { id, name, path, file, kind, state: 'wait'|'read'|'fail'|'skip', note, skipped }
 
   // ---------- results ----------
-  const panel = findingsPanel($('#ffResults'), { title: 'Matches', empty: 'Not found in these files.', noun: ['match', 'matches'], onPick: (it) => openAt(it.file.file, it.at, it.file.kind) });
+  const panel = findingsPanel($('#ffResults'), { title: 'Matches', empty: 'Not found in these files.', noun: ['match', 'matches'], onPick: (it) => openAt(it.file.file, { ...it.at, find: it.hit }, it.file.kind) });
   let timer = 0;
   function find() {
     const q = $('#ffQ').value.trim();
@@ -109,7 +110,7 @@ export function openFindFiles(root, { openAt = () => {} } = {}) {
     const hits = search(st.records, q, { matchCase: $('#ffCase').checked });
     const ids = new Set(hits.map((h) => h.record.f.id));
     panel.set(hits.map((h) => ({
-      kind: 'info', group: h.record.f.path, file: h.record.f, at: h.record.at,
+      kind: 'info', group: h.record.f.path, file: h.record.f, at: h.record.at, hit: h.hit,
       text: `${h.before}${h.hit}${h.after}`, detail: `${h.record.place}${h.record.ocr ? ' · read by OCR, check by eye' : ''}`,
     })), `${hits.length >= 2000 ? 'The first 2,000 matches' : `${hits.length.toLocaleString()} match${hits.length === 1 ? '' : 'es'}`} in ${ids.size} of ${st.files.filter((f) => f.state === 'read').length} files.`);
   }
@@ -174,7 +175,7 @@ export function openFindFiles(root, { openAt = () => {} } = {}) {
     } catch (err) { if (err?.name === 'AbortError') stopped = true; else throw err; }
     finally { bar.done(); st.busy = false; }
     if (stopped) { st.files = st.files.filter((f) => f.state !== 'wait'); status('Stopped. The files read so far can be searched.'); }
-    else status(`${st.files.filter((f) => f.state === 'read').length} file${st.files.length === 1 ? '' : 's'} read.${st.files.some((f) => f.state === 'fail') ? ' Some could not be read: see the list.' : ''}`);
+    else status(st.files.some((f) => f.state === 'fail') ? 'Some files could not be read: see the list.' : ''); // the list's own count says how many were read
     drawList(); find();
     if (!stopped && !$('#ffQ').value.trim()) $('#ffQ').focus({ preventScroll: true });
   }
@@ -182,7 +183,7 @@ export function openFindFiles(root, { openAt = () => {} } = {}) {
   // ---------- files in ----------
   const pickFiles = () => $('#ffFiles').click();
   const pathOf = (f) => f.webkitRelativePath || f.name;
-  $('#ffAdd').onclick = pickFiles; $('#ffAdd2').onclick = pickFiles;
+  $('#ffAdd').onclick = pickFiles; $('#ffAdd2').onclick = pickFiles; $('#ffAdd3').onclick = pickFiles;
   $('#ffFiles').onchange = (e) => { add([...e.target.files].map((file) => ({ file, path: file.name }))); e.target.value = ''; };
   $('#ffFolder').onchange = (e) => { add([...e.target.files].map((file) => ({ file, path: pathOf(file) }))); e.target.value = ''; };
   // A folder: the browser's folder picker where there is one (Chrome, Edge), with its subfolders; else the file input's folder mode.

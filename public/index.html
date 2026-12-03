@@ -810,10 +810,14 @@
             try {
                 editor = await openPdfEditor($('pdfEditor'), { bytes, name: f.name, draft, onStatus: status });
                 const nf = editor.formFields; // a form: its fields are filled in on the page
-                status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${nf ? ` · a form with ${nf} field${nf > 1 ? 's' : ''}: fill ${nf > 1 ? 'them' : 'it'} in on the page with the Select tool` : ''}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
+                const { calc = 0, sign = 0 } = editor.formLeftOut || {}; // not filled here: say so
+                const formNote = nf ? ` · a form with ${nf} field${nf > 1 ? 's' : ''}: fill ${nf > 1 ? 'them' : 'it'} in on the page with the Select tool`
+                    + (calc ? ` · ${calc} field${calc > 1 ? 's add' : ' adds'} up by ${calc > 1 ? 'themselves' : 'itself'} in Acrobat, not here: check the total${calc > 1 ? 's' : ''} there` : '')
+                    + (sign ? ` · ${sign} signature field${sign > 1 ? 's are' : ' is'} not filled here: use Stamp and sign` : '') : '';
+                status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${formNote}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
                 barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: nf ? [PDF_FORMATS[0], PDF_FLAT, ...PDF_FORMATS.slice(1)] : PDF_FORMATS, tips: TIPS.pdf });
                 addCheckButton();
-                if (at?.page) editor.goTo(at.page);
+                if (at?.page) editor.goTo(at.page, at.find); // the match is marked on the page for a moment
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
                 else fontCaution(editor.doc, f.name).catch((err) => console.warn('font check', err));
             } catch (err) { editor = null; status(err.message); console.error(err); }
@@ -845,7 +849,8 @@
         // Download as: the marked PDF, or the PDF's text (js/pdf-text.js) as Markdown or Word, or opened in the
         // Markdown editor. The text comes from what the PDF holds, not from the marks.
         const PDF_FORMATS = [['pdf', 'Marked PDF (.pdf)', 'The PDF with your marks'], ['docx', 'Word (.docx)', 'The text with headings, lists and tables'],
-            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download']];
+            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download'],
+            ['check', 'Check numbers…', 'Add up the totals again and compare amounts in words with their figures (also the button beside Download)']];
         // A form PDF: the answers can also be made part of the page, so they can no longer be changed (flattened).
         const PDF_FLAT = ['pdfflat', 'Filled form, flattened (.pdf)', 'The answers become part of the page and can no longer be changed'];
         const range = (ns) => ns.reduce((out, n) => { const r = out.at(-1); if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); return out; }, []).map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
@@ -920,6 +925,7 @@
 
         let pdfBusy = false;
         async function pdfDownload(fmt = 'pdf') {
+            if (fmt === 'check') { const b = document.querySelector('#mk-check'); if (b && b.getAttribute('aria-expanded') !== 'true') numberCheck(b); return; } // listed in the menu too: iPad has no tooltips
             if (pdfBusy) return; pdfBusy = true;
             if (fmt !== 'pdf' && fmt !== 'pdfflat') {
                 try { await pdfText(fmt); } catch (err) { if (err?.name === 'AbortError') status('Stopped. Nothing was downloaded.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } }
@@ -956,18 +962,18 @@
             let side = mk.querySelector(':scope > .vt-side');
             if (side && !side.hidden) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
             if (pdfBusy) return;
+            const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
             if (!side) {
                 side = document.createElement('aside'); side.className = 'vt-side'; side.id = 'mk-numcheck'; side.setAttribute('aria-label', 'Number check');
-                side.innerHTML = `<div class="vt-side-head"><button type="button" class="vt-side-btn" disabled>Copy every figure</button><button type="button" class="vt-side-x" title="Close" aria-label="Close the number check">${BI.close}</button></div><div class="vt-side-body"></div>`;
+                side.innerHTML = '<div class="vt-side-body"></div>';
                 mk.append(side); btn.setAttribute('aria-controls', side.id);
-                const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
-                side.querySelector('.vt-side-x').onclick = close;
                 side.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
             }
             side.style.top = `${Math.max(8, (mk.querySelector('.mk-bar')?.getBoundingClientRect().bottom || 0) - mk.getBoundingClientRect().top + 8)}px`;
             side.hidden = false; btn.setAttribute('aria-expanded', 'true');
-            const panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Number check', empty: 'Every total adds up, and every amount in words matches its figure.', onPick: (it) => editor.goTo(it.page) });
-            const copy = side.querySelector('.vt-side-btn'); copy.disabled = true; copy.textContent = 'Copy every figure';
+            const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'vt-side-btn'; copy.disabled = true; copy.textContent = 'Copy every figure';
+            // the title first, Close beside it; Copy every figure under the note
+            const panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Number check', empty: 'Every total adds up, and every amount in words matches its figure.', onPick: (it) => editor.goTo(it.page), onClose: close, closeLabel: 'Close the number check', actions: [copy] });
             pdfBusy = true; let res;
             try { res = await readPdf('Stopped. Nothing was checked.'); }
             catch (err) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (err?.name === 'AbortError') status('Stopped. Nothing was checked.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } return; }
@@ -1000,7 +1006,7 @@
         // An editor's file actions, wherever they sit: the File tab (Open…, Save draft, Download) and the quick icons
         // beside zoom (which also work in full screen). `more` lists download formats, shown as a menu. A saved
         // draft shows its time beside Save draft.
-        const TIPS = {pdf: "<ul><li>Tools: <b>Edit text</b> (click a paragraph of the PDF and type over it; the old words are removed from the downloaded PDF, so search finds only the new text), text box, highlight text, draw, line, arrow, rectangle. Hold <kbd>Shift</kbd> for straight lines and squares.</li><li>Select a mark to move it, change its width or colour, or delete it.</li><li>In a text box: <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> highlight; <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜.</li><li>Zoom with <kbd>Ctrl</kbd> + mouse wheel, a pinch, or − / +. Undo <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li><li><b>Download as</b> gives the marked PDF, or the PDF's own text as Word (.docx) or Markdown, with headings, lists and tables, or its tables as Excel (.xlsx), one sheet each. <b>Open in Markdown editor</b> lets you check and edit it first. Scanned pages, and pages whose Thai is damaged inside the PDF, are read by OCR on this device (the Thai OCR models, about 20 MB, load the first time).</li><li><b>Check numbers</b> adds up every total in the tables again and compares amounts in Thai words with their figures; click a finding to go to its page.</li><li>Files up to 100 MB (over 12 MB can be slow on iPad: save a draft often). Drafts stay on this device; the original file is never changed.</li></ul>", xlsx: "<ul><li>Click a cell and type; <kbd>F2</kbd> or a double-click edits it. <kbd>Enter</kbd> / <kbd>Tab</kbd> / arrows move, <kbd>Esc</kbd> cancels.</li><li>Drag or <kbd>Shift</kbd>+click to select a range; <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> work with Excel and Google Sheets.</li><li>Drag the small square at the corner to fill a series. The Name Box jumps to an address such as B12.</li><li>Formulas calculate live; Formulas tab lists the functions. Sheets are tabs at the bottom.</li><li>Download as gives the workbook, or this sheet as CSV UTF-8, TSV, Unicode text, JSON or HTML. Charts, images and pivot tables are not kept.</li></ul>", docx: "<ul><li>Edit the page as in Word. <kbd>Enter</kbd> starts a paragraph, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break; in a list <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level.</li><li><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>; <kbd>Ctrl</kbd>+<kbd>F</kbd> find, <kbd>Ctrl</kbd>+<kbd>H</kbd> replace.</li><li>Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser.</li><li>Insert draws text boxes, lines, arrows, rectangles and pen strokes, saved as Word drawings.</li><li>The document is shown in pages. Double-click a header or footer (or Insert &gt; Header &amp; footer) to type in it; <kbd>Esc</kbd> goes back to the text.</li><li>Insert &gt; Page numbers: format (1, i, I, a, ๑…), text before, the total, the first number, and the page to start and stop on. Word works the numbers out when it opens the file.</li></ul>"};
+        const TIPS = {pdf: "<ul><li>Tools: <b>Edit text</b> (click a paragraph of the PDF and type over it; the old words are removed from the downloaded PDF, so search finds only the new text), text box, highlight text, draw, line, arrow, rectangle. Hold <kbd>Shift</kbd> for straight lines and squares.</li><li>Select a mark to move it, change its width or colour, or delete it.</li><li>In a text box: <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> highlight; <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜.</li><li>Zoom with <kbd>Ctrl</kbd> + mouse wheel, a pinch, or − / +. Undo <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li><li><b>Download as</b> gives the marked PDF, or the PDF's own text as Word (.docx) or Markdown, with headings, lists and tables, or its tables as Excel (.xlsx), one sheet each. <b>Open in Markdown editor</b> lets you check and edit it first. Scanned pages, and pages whose Thai is damaged inside the PDF, are read by OCR on this device (the Thai OCR models, about 20 MB, load the first time).</li><li><b>Check numbers</b> adds up every total in the tables again and compares amounts in Thai words with their figures; click a finding to go to its page.</li><li>Files up to 100 MB (over 12 MB can be slow on iPad: save a draft often). Drafts stay on this device; the original file is never changed.</li></ul>", xlsx: "<ul><li>Click a cell and type; <kbd>F2</kbd> or a double-click edits it. <kbd>Enter</kbd> / <kbd>Tab</kbd> / arrows move, <kbd>Esc</kbd> cancels.</li><li>Drag or <kbd>Shift</kbd>+click to select a range; <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> work with Excel and Google Sheets.</li><li>Drag the small square at the corner to fill a series. The Name Box jumps to an address such as B12.</li><li>Formulas calculate live; Formulas tab lists the functions. Sheets are tabs at the bottom.</li><li><b>Formulas</b> tab &gt; <b>Check</b> checks the workbook: formula errors, numbers stored as text, formulas out of line, SUM ranges one cell short, hidden rows and sheets. <b>Show formulas</b> and <b>Trace</b> sit beside it. Find a tool (<kbd>Ctrl</kbd>+<kbd>K</kbd>) also has Check the workbook.</li><li>Download as gives the workbook, or this sheet as CSV UTF-8, TSV, Unicode text, JSON or HTML. Charts, images and pivot tables are not kept.</li></ul>", docx: "<ul><li>Edit the page as in Word. <kbd>Enter</kbd> starts a paragraph, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break; in a list <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level.</li><li><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>; <kbd>Ctrl</kbd>+<kbd>F</kbd> find, <kbd>Ctrl</kbd>+<kbd>H</kbd> replace.</li><li>Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser.</li><li>Insert draws text boxes, lines, arrows, rectangles and pen strokes, saved as Word drawings.</li><li>The document is shown in pages. Double-click a header or footer (or Insert &gt; Header &amp; footer) to type in it; <kbd>Esc</kbd> goes back to the text.</li><li>Insert &gt; Page numbers: format (1, i, I, a, ๑…), text before, the total, the first number, and the page to start and stop on. Word works the numbers out when it opens the file.</li></ul>"};
         function barActions(root, p, { open, draft, download: dl, more = null, tips = '' }) {
             const on = (id, fn) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = fn; };
             const h = root.querySelector(`#${p}-help`); if (h && tips) helpPop(h, tips);
@@ -1168,7 +1174,11 @@
         const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files.</p>';
         async function openFiles(files) {
             if (files.length > 1) {
-                if (files.every((f) => ext(f) === 'pdf')) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
+                const pdfs = files.every((f) => ext(f) === 'pdf');
+                const two = pdfs && files.length === 2 && await noticeBox('Two PDFs', '<p>Put them together in Organise PDFs, or compare the two versions?</p>', [{ v: 'compare', label: 'Compare them' }, { v: 'merge', label: 'Merge them', primary: true }]);
+                if (two === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); return; }
+                if (pdfs && files.length === 2 && two !== 'merge') return; // closed: nothing opens
+                if (pdfs) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
                 const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Organise PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(files.length === 2 ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
                 if (go === 'find') { showById('findTool'); (await startTool('findTool'))?.addFiles(files); }
                 if (go === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); }
@@ -1191,7 +1201,7 @@
                 if (m.open(file.name, text, `${file.name} · opened from Find in files`)) m.goTo?.(at.line);
                 return;
             }
-            if (e === 'pdf' && editor && fileName === file.name && editor.doc?.numPages && !editor.isDirty()) { showById('pdfTool'); editor.goTo(at.page); return; } // already open
+            if (e === 'pdf' && editor && fileName === file.name && editor.doc?.numPages && !editor.isDirty()) { showById('pdfTool'); editor.goTo(at.page, at.find); return; } // already open
             const k = { pdf: 'pdf', xlsx: 'xlsx', docx: 'docx' }[e];
             if (k) pendingAt[k] = at;
             await openFiles([file]); // .xls and .csv open in Chart from Excel, without a place
@@ -1232,6 +1242,7 @@
             ['Gantt chart: load the example tasks', 'Replaces the tasks in the table, after asking', 'ganttTool', then('ganttTool', click('#gcExample'))],
             ['PDF markup: open a PDF…', 'Choose a PDF on this device', 'pdfTool', () => { showById('pdfTool'); $('pdfFileInput').click(); }],
             ['Excel editor: open a workbook…', 'Choose an .xlsx on this device', 'xlsxTool', () => { showById('xlsxTool'); $('xlsxFileInput').click(); }],
+            ['Excel editor: check the workbook', 'Formula errors, numbers stored as text, short SUM ranges', 'xlsxTool', then('xlsxTool', () => { const b = document.querySelector('#xe-check'); if (b) b.click(); else $('xlsxFileInput').click(); })],
             ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
             ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
             ['Find in files: add a folder…', 'Search every PDF, Word, Excel and text file in it', 'findTool', then('findTool', click('#ffDir'))],

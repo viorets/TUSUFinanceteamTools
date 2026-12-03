@@ -18,7 +18,7 @@ const plain = (line) => line.replace(/^\s*#{1,6}\s+/, '').replace(/^\s*(?:[-*+]|
 const isRule = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line);
 
 // A text file → its paragraphs.
-async function paragraphs(file, { say, stop }) {
+async function paragraphs(file, { say, stop, scans = false }) {
   const e = extOf(file.name);
   if (e === 'docx') { const { readDocx } = await import('./find-files.js'); return { paras: (await readDocx(file)).records.map((r) => r.text.replace(/\s+/g, ' ').trim()).flatMap(clauses), note: '' }; }
   if (e === 'pdf') {
@@ -26,10 +26,14 @@ async function paragraphs(file, { say, stop }) {
     const [pdfjs, PDFLib] = await loadLibs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     try {
-      const r = await pdfToBlocks(doc, { PDFLib, onPage: (n, all) => { stop(); say(`page ${n} of ${all}`); } });
-      const skipped = [...new Set([...r.scanned, ...r.damaged])];
+      // scanned pages, and pages whose Thai is still damaged, are read by OCR only when asked, as OCR is slow
+      const ocr = scans ? async (page) => { stop(); const { ocrPage } = await import('./pdf-ocr.js'); return ocrPage(page, (t) => say(t)); } : null;
+      const r = await pdfToBlocks(doc, { PDFLib, ocr, onPage: (n, all) => { stop(); say(`page ${n} of ${all}`); }, onOcr: (k, all, n) => say(`reading scanned page ${n} (${k} of ${all})`) });
+      const skipped = scans ? [] : [...new Set([...r.scanned, ...r.damaged])];
+      const ocred = scans ? new Set([...r.scanned, ...r.damaged]).size : 0;
       // a PDF's lines of near-equal width can read as one paragraph: each clause (ข้อ N) is a paragraph of its own
-      return { paras: blocksToMd(r.blocks).split('\n').filter((l) => l.trim() && !isRule(l)).map(plain).flatMap(clauses), note: skipped.length ? `${skipped.length} scanned page${skipped.length > 1 ? 's were' : ' was'} not read` : '' };
+      return { paras: blocksToMd(r.blocks).split('\n').filter((l) => l.trim() && !isRule(l)).map(plain).flatMap(clauses),
+        note: skipped.length ? `${skipped.length} scanned page${skipped.length > 1 ? 's were' : ' was'} not read (tick Also read scans)` : ocred ? `${ocred} page${ocred > 1 ? 's were' : ' was'} read by OCR, so check ${ocred > 1 ? 'their' : 'its'} changes by eye` : '' };
     } finally { doc.destroy(); }
   }
   const text = new TextDecoder('utf-8').decode(await file.arrayBuffer()).replace(/^﻿/, '');
@@ -46,9 +50,13 @@ export function openCompare(root, { download = () => {} } = {}) {
       ${slot('b', 'After (the newer version)')}
       <p class="help-text">Excel with Excel (.xlsx, .xls, .csv), or text with text: PDF, Word (.docx), Markdown and text, in any mix. Drop two files here: the older one becomes Before. Nothing is uploaded.</p>
       <div class="control-group cp-only-sheet" hidden><label for="cp-key">Match rows</label><select id="cp-key"><option value="">By their order</option></select>
-        <p class="help-text">By their order finds rows added or removed. A key column, such as an account code, matches rows whatever their order.</p></div>
+        <p class="help-text">By their order finds rows added or removed. A key column, such as an account code, matches rows whatever their order.</p>
+        <label class="ff-chk"><input type="checkbox" id="cp-forms"> Compare formulas too</label>
+        <p class="help-text">Also lists a formula that changed but still gives the same result, such as =SUM(B2:B9) becoming =SUM(B2:B8)+B9.</p></div>
       <div class="control-group cp-only-text" hidden><label class="ff-chk"><input type="checkbox" id="cp-figs"> Only changes in figures</label>
-        <label class="ff-chk"><input type="checkbox" id="cp-same"> Show unchanged paragraphs</label></div>
+        <label class="ff-chk"><input type="checkbox" id="cp-same"> Show unchanged paragraphs</label>
+        <label class="ff-chk"><input type="checkbox" id="cp-scans"> Also read scans (OCR)</label>
+        <p class="help-text">Scanned pages of a PDF are read by OCR on this device. It is slower; the first time it downloads about 15 MB.</p></div>
     </div>
     <div class="main-content bt-main cp-main">
       <div class="bt-top"><div class="gc-bar"><h2 class="gc-h">Changes <span class="bt-count" id="cp-count"></span></h2>
@@ -98,7 +106,7 @@ export function openCompare(root, { download = () => {} } = {}) {
       const Diff = await jsdiff();
       if (ka === 'sheet') st.result = await sheets(Diff, stop, bar);
       else {
-        const read = async (f, n) => paragraphs(f, { stop, say: (t) => bar.set(n, 2, `Reading ${f.name}${t ? `: ${t}` : ''}`) });
+        const read = async (f, n) => paragraphs(f, { stop, scans: $('#cp-scans').checked, say: (t) => bar.set(n, 2, `Reading ${f.name}${t ? `: ${t}` : ''}`) });
         const A = await read(st.a, 0); stop(); const B = await read(st.b, 1); stop();
         st.result = { kind: 'text', rows: diffParagraphs(A.paras, B.paras, Diff), notes: [A.note && `Before: ${A.note}`, B.note && `After: ${B.note}`].filter(Boolean) };
       }
@@ -125,10 +133,22 @@ export function openCompare(root, { download = () => {} } = {}) {
     const sig = `${st.a.name}|${st.b.name}`;
     if (keyFor !== sig) { keyFor = sig; $('#cp-key').innerHTML = `<option value="">By their order</option>${head.map((h, c) => `<option value="${c}">By column ${cellName(0, c).replace(/\d+$/, '')}${String(h).trim() ? `: ${esc(String(h).slice(0, 40))}` : ''}</option>`).join('')}`; }
     const key = $('#cp-key').value === '' ? null : +$('#cp-key').value;
-    return { kind: 'sheet', key, sheets: pairs.map(([na, nb]) => ({ na, nb, A: na != null ? aoa(wa, na) : null, B: nb != null ? aoa(wb, nb) : null })).map((s) => ({ ...s, changes: s.A && s.B ? compareRows(s.A, s.B, Diff, { key }) : null })) };
+    const withF = $('#cp-forms').checked; const { toR1C1 } = withF ? await import('./xlsx-check.js') : {};
+    // the formulas of a sheet, on the same grid as aoa (which starts at the sheet's used range)
+    const fgrid = (w, n) => {
+      const ws = w.Sheets[n]; if (!ws?.['!ref']) return [];
+      const rg = XLSX.utils.decode_range(ws['!ref']); const F = [];
+      Object.keys(ws).forEach((a) => {
+        if (a[0] === '!' || !ws[a].f) return; const { r, c } = XLSX.utils.decode_cell(a);
+        (F[r - rg.s.r] ||= [])[c - rg.s.c] = { n: toR1C1(ws[a].f, r + 1, c + 1), t: ws[a].f };
+      });
+      return F;
+    };
+    return { kind: 'sheet', key, sheets: pairs.map(([na, nb]) => ({ na, nb, A: na != null ? aoa(wa, na) : null, B: nb != null ? aoa(wb, nb) : null }))
+      .map((s) => ({ ...s, changes: s.A && s.B ? compareRows(s.A, s.B, Diff, { key, formulas: withF ? { A: fgrid(wa, s.na), B: fgrid(wb, s.nb) } : null }) : null })) };
   }
-  $('#cp-key').onchange = () => go();
-  $('#cp-figs').onchange = () => draw(); $('#cp-same').onchange = () => draw();
+  $('#cp-key').onchange = () => go(); $('#cp-forms').onchange = () => go();
+  $('#cp-figs').onchange = () => draw(); $('#cp-same').onchange = () => draw(); $('#cp-scans').onchange = () => go();
 
   // ---------- results ----------
   function draw() {
@@ -143,6 +163,7 @@ export function openCompare(root, { download = () => {} } = {}) {
         const rowText = (row) => esc((row || []).map(fig).filter((x) => x !== '').join(' · '));
         return `<section class="cp-sheet"><h3>${title} <span class="bt-count">${s.changes.length} change${s.changes.length > 1 ? 's' : ''}</span></h3><div class="cp-tw"><table class="cp-t"><thead><tr><th scope="col">Where</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Difference</th></tr></thead><tbody>${s.changes.map((c) => (c.kind === 'changed'
           ? `<tr class="cp-ch"><th scope="row">${cellName(c.rb, c.c)}${c.ra !== c.rb ? `<small>was row ${c.ra + 1}</small>` : ''}</th><td class="cp-old">${esc(fig(c.before))}</td><td class="cp-new">${esc(fig(c.after))}</td><td class="cp-num">${c.diff != null ? `${c.diff > 0 ? '+' : ''}${esc(fig(c.diff))}` : ''}</td></tr>`
+          : c.kind === 'formula' ? `<tr class="cp-ch cp-fx"><th scope="row">${cellName(c.rb, c.c)}<small>formula, same result</small></th><td class="cp-old"><code>${esc(c.before || 'a typed value')}</code></td><td class="cp-new"><code>${esc(c.after || 'a typed value')}</code></td><td></td></tr>`
           : c.kind === 'added' ? `<tr class="cp-add"><th scope="row">Row ${c.rb + 1}<small>added</small></th><td></td><td colspan="2" class="cp-new">${rowText(c.row)}</td></tr>`
             : `<tr class="cp-rem"><th scope="row">Row ${c.ra + 1}<small>removed</small></th><td colspan="2" class="cp-old">${rowText(c.row)}</td><td></td></tr>`)).join('')}</tbody></table></div></section>`;
       }).join('');
@@ -186,6 +207,7 @@ export function openCompare(root, { download = () => {} } = {}) {
       r.sheets.forEach((s) => {
         if (!s.A || !s.B) { rows.push([s.na ?? s.nb, '', s.A ? 'sheet removed' : 'sheet added']); return; }
         s.changes.forEach((c) => rows.push(c.kind === 'changed' ? [s.nb, cellName(c.rb, c.c), 'changed', c.ra + 1, c.rb + 1, c.before, c.after, c.diff ?? '']
+          : c.kind === 'formula' ? [s.nb, cellName(c.rb, c.c), 'formula changed, same result', c.ra + 1, c.rb + 1, c.before || '(typed value)', c.after || '(typed value)', '']
           : c.kind === 'added' ? [s.nb, '', 'row added', '', c.rb + 1, '', c.row.map(fig).filter(Boolean).join(' · '), ''] : [s.na, '', 'row removed', c.ra + 1, '', c.row.map(fig).filter(Boolean).join(' · '), '', '']));
       });
     } else {

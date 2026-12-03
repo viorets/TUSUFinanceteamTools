@@ -863,11 +863,17 @@ export async function openDocxEditor(root, bytes) {
   function search() {
     const q = $('#de-q').value; matches = []; mi = -1; if (!q) { $('#de-count').textContent = ''; return; }
     const cs = $('#de-case').checked; const whole = $('#de-word').checked;
-    const re = new RegExp(`${whole ? '(?<![\\p{L}\\p{N}])' : ''}${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${whole ? '(?![\\p{L}\\p{N}])' : ''}`, `gu${cs ? '' : 'i'}`);
+    // no lookbehind (Safari before 16.4): the character before a match is checked in code
+    const re = new RegExp(`${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${whole ? '(?![\\p{L}\\p{N}])' : ''}`, `gu${cs ? '' : 'i'}`);
+    const wordCh = /[\p{L}\p{N}]/u;
     page.querySelectorAll('.de-p').forEach((d) => {
       const nodes = []; const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let txt = '';
       for (let n = w.nextNode(); n; n = w.nextNode()) { nodes.push([n, txt.length]); txt += n.data; }
-      for (const m of txt.matchAll(re)) {
+      re.lastIndex = 0;
+      for (let m = re.exec(txt); m; m = re.exec(txt)) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        const before = [...txt.slice(Math.max(0, m.index - 2), m.index)].pop();
+        if (whole && before && wordCh.test(before)) { re.lastIndex = m.index + 1; continue; }
         const at = (o, end) => { for (let k = nodes.length - 1; k >= 0; k--) { if (o > nodes[k][1] || (!end && o === nodes[k][1])) return [nodes[k][0], o - nodes[k][1]]; } return [nodes[0][0], 0]; };
         const r = document.createRange(); const a = at(m.index, false), b = at(m.index + m[0].length, true); r.setStart(...a); r.setEnd(...b); matches.push(r);
       }

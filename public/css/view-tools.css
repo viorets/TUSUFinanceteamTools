@@ -57,6 +57,7 @@ input[type="color"] { touch-action: none; }
   background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .rb-btn:hover:not(:disabled) { background: var(--tint); }
 .rb-btn[aria-pressed="true"] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.rb-btn[aria-expanded="true"] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--border-strong); } /* a button whose side panel is open (Check) */
 .rb-btn:focus-visible, .rb-sel:focus-visible, .rb-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rb-btn:disabled { opacity: .4; cursor: default; }
 .rb-txt { white-space: nowrap; }
@@ -149,6 +150,9 @@ input[type="color"] { touch-action: none; }
 .vt-find-q { flex: 1; min-width: 10em; min-height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
 .vt-find-note { margin: 0; font-size: 13px; color: var(--ink-2); }
 .vt-find-note[hidden] { display: none; }
+.vt-find-x { margin-left: auto; align-self: center; flex: none; }
+.vt-find-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-side .vt-find-top { position: sticky; top: 0; z-index: 1; background: var(--surface); } /* Close stays in reach in a long list */
 .vt-find-g h4 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .vt-find-g ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .vt-find-i { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
@@ -189,6 +193,10 @@ input[type="color"] { touch-action: none; }
    readable over the page behind. */
 .vt-side { position: absolute; right: 8px; bottom: 8px; top: 72px; z-index: 20; /* above the Excel grid's sticky headers (4–8), below its pop-ups (30) */ display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: min(380px, calc(100% - 16px)); padding: 12px 16px 16px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--glass-shadow); animation: vt-pop .16s var(--ease-out, ease-out); }
 .vt-side[hidden] { display: none; }
+/* Phones: a bottom sheet, full width and up to 70% of the height, so the page stays in view above it */
+@media (max-width: 599px) {
+  .vt-side { position: fixed; left: 0; right: 0; bottom: 0; top: auto !important; width: 100%; max-height: 70vh; max-height: 70dvh; height: 70vh; height: 70dvh; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60; }
+}
 .vt-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .vt-side-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .vt-side-btn:hover:not(:disabled) { background: var(--tint); }

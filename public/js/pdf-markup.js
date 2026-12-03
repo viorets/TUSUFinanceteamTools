@@ -46,7 +46,7 @@ const ARROWS = { '-->': '→', '==>': '➜', '—>': '→' };
 const TOOLS = [
   ['select', 'Select', 'เลือก'], ['edit', 'Edit text', 'แก้ข้อความ'], ['text', 'Text box', 'กล่องข้อความ'], ['highlight', 'Highlight', 'ไฮไลต์'],
   ['pen', 'Draw', 'วาด'], ['line', 'Line', 'เส้น'], ['arrow', 'Arrow', 'ลูกศร'], ['rect', 'Rectangle', 'สี่เหลี่ยม'], ['table', 'Table', 'ตาราง'],
-  ['stamp', 'Stamp and sign', 'ตราและลายเซ็น'],
+  ['stamp', 'Sign', 'เซ็น', 'Stamp and sign', 'ตราและลายเซ็น'], // short face, so the row fits on one line on an iPad held sideways
 ];
 // Text formats: [execCommand name, run key, button face, English, Thai]
 const FMT = [
@@ -252,7 +252,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
   const limit = Math.round(maxBytes / 1048576);
   if (bytes.byteLength > maxBytes) throw new Error(t(`This file is over ${limit} MB, so it cannot be marked. Open it in Drive instead.`, `ไฟล์ใหญ่เกิน ${limit} MB จึงทำเครื่องหมายไม่ได้ กรุณาเปิดใน Drive`));
   root.innerHTML = `<div class="mk" data-tool="select"><div class="mk-bar" role="toolbar" aria-label="${t('PDF tools', 'เครื่องมือ PDF')}">
-      <div class="mk-tools">${TOOLS.filter(([k]) => editText || k !== 'edit').map(([k, en, th]) => `<button type="button" data-tool="${k}" aria-pressed="false">${t(en, th)}</button>`).join('')}</div>
+      <div class="mk-tools">${TOOLS.filter(([k]) => editText || k !== 'edit').map(([k, en, th, ten, tth]) => `<button type="button" data-tool="${k}" aria-pressed="false"${ten ? ` title="${t(ten, tth)}" aria-label="${t(ten, tth)}"` : ''}>${t(en, th)}</button>`).join('')}</div>
       <div class="mk-g mk-g-text">
         <div class="mk-fmt" role="group" aria-label="${t('Text format', 'รูปแบบตัวอักษร')}">${FMT.map(([cmd, , face, en, th]) => `<button type="button" data-fmt="${cmd}" aria-pressed="false" title="${t(en, th)}" aria-label="${t(en, th)}">${face}</button>`).join('')}</div>
         <div class="mk-fmt mk-list" role="group" aria-label="${t('Lists', 'รายการ')}">${LISTS.map(([v, face, en, th]) => `<button type="button" data-list="${v}" title="${t(en, th)}" aria-label="${t(en, th)}">${face}</button>`).join('')}</div>
@@ -388,11 +388,17 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
   // The PDF's own fields become inputs over the page (Select tool). Values are one mark { type: 'form', page: -1,
   // values: { field name: value } }, so drafts, Undo and Reset keep them; a field not changed keeps the PDF's value.
   const fields = []; // { name, label, kind: text|check|radio|choice|list, page (the PDF's page index), rect [x,y,w,h], value0, … }
+  // Not filled here: signature fields (use Stamp and sign), and fields the form adds up itself with its own scripts.
+  const leftOut = { sign: new Set(), calc: new Set() };
   try {
     if (formDoc) {
       for (const [n, p] of orig.entries()) {
         const vp = p.page.getViewport({ scale: 1 });
         for (const a of await p.page.getAnnotations({ intent: 'display' })) {
+          if (a.annotationType === 20 && a.fieldName && !a.hidden) { // what is not filled here, for the status line
+            if (a.fieldType === 'Sig') leftOut.sign.add(a.fieldName);
+            if (a.actions?.Calculate) leftOut.calc.add(a.fieldName);
+          }
           if (a.annotationType !== 20 || !a.fieldName || a.hidden || a.pushButton || !['Tx', 'Btn', 'Ch'].includes(a.fieldType)) continue;
           const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect);
           const f = { name: a.fieldName, label: a.alternativeText || a.fieldName, page: n, rect: [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)],
@@ -423,7 +429,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
       el.innerHTML = `<option value=""></option>${f.options.map((o) => `<option value="${escA(o.exportValue)}">${escA(o.displayValue)}</option>`).join('')}`;
     }
     el.className = `mk-ff mk-ff-${f.kind}`; el.dataset.f = k; el.disabled = f.readOnly; el.setAttribute('aria-label', f.label);
-    el.style.cssText = `left:${S(x)};top:${S(y)};width:${S(w)};height:${S(h)};font-size:${S(autoSize(f))};text-align:${f.align}`;
+    el.style.cssText = `left:${S(x)};top:${S(y)};width:${S(w)};--ff-h:${S(h)};--ff-size:${S(autoSize(f))};text-align:${f.align}`; // sizes: markup.css
     layer.append(el);
   });
   // The inputs show the values (after Undo, Redo, Reset or a draft); the one being typed in is left alone.
@@ -1028,12 +1034,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     if (st.tool === 'stamp') { // tap the page: the chosen image goes there, 120 pt on its longer side, then Select picks it
       e.preventDefault();
       if (!st.stamp) { onStatus(t('Choose an image first: Add image…, or one of the recent images.', 'เลือกรูปก่อน: เพิ่มรูป… หรือรูปล่าสุด')); return; }
-      openOnTap(e, () => {
-        const s = st.stamp; const k = 120 / Math.max(s.w, s.h); const w = s.w * k; const h = s.h * k;
-        snapshot(); const m = { id: uid(), page: pages.indexOf(p), type: 'image', x: pt[0] - w / 2, y: pt[1] - h / 2, w, h, src: s.src };
-        st.marks.push(m); setTool('select'); st.sel = m.id; changed();
-        onStatus(t('Placed. Drag it to move; drag the corner handle to resize.', 'วางแล้ว ลากเพื่อย้าย ลากมุมเพื่อปรับขนาด'));
-      });
+      openOnTap(e, () => placeStamp(p, pt));
       return;
     }
     if (st.tool === 'edit') { // click a paragraph of the PDF to edit it in place
@@ -1338,9 +1339,27 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     const del = e.target.closest('[data-stdel]');
     if (del) { const id = del.dataset.stdel; await dropStamp(id); if (st.stamp?.id === id) st.stamp = null; await showStamps(); $('#mk-stadd').focus(); return; }
     const b = e.target.closest('[data-st]'); if (!b) return;
+    const byKey = e.detail === 0; // Enter or Space: no tap on the page will follow, so place it in the middle of the page in view
     st.stamp = (await recentStamps()).find((x) => x.id === b.dataset.st) || (st.stamp?.id === b.dataset.st ? st.stamp : null);
     await showStamps(); root.querySelector(`[data-st="${b.dataset.st}"]`)?.focus();
+    if (byKey && st.stamp) { const [p, pt] = middleInView(); if (p) placeStamp(p, pt); }
   };
+  // The image goes at pt, 120 pt on its longer side, picked with Select so it can be moved and resized at once.
+  function placeStamp(p, pt) {
+    const s = st.stamp; const k = 120 / Math.max(s.w, s.h); const w = s.w * k; const h = s.h * k;
+    snapshot(); const m = { id: uid(), page: pages.indexOf(p), type: 'image', x: pt[0] - w / 2, y: pt[1] - h / 2, w, h, src: s.src };
+    st.marks.push(m); setTool('select'); st.sel = m.id; changed();
+    onStatus(t('Placed. Drag it to move; drag the corner handle to resize.', 'วางแล้ว ลากเพื่อย้าย ลากมุมเพื่อปรับขนาด'));
+  }
+  // The page under the middle of the visible part of the pages, and that point on it (page units).
+  function middleInView() {
+    const v = pagesEl.getBoundingClientRect(); const top = Math.max(v.top, $('.mk-bar').getBoundingClientRect().bottom); const y = (top + Math.min(v.bottom, innerHeight)) / 2;
+    const p = pages.find((x) => { const r = x.el.getBoundingClientRect(); return r.top <= y && r.bottom >= y; })
+      || pages.reduce((a, x) => (!a || Math.abs(x.el.getBoundingClientRect().top - y) < Math.abs(a.el.getBoundingClientRect().top - y) ? x : a), null);
+    if (!p) return [null];
+    const r = p.el.getBoundingClientRect();
+    return [p, [p.w / 2, Math.min(p.h - 40, Math.max(40, (y - r.top) / p.scale))]];
+  }
   showStamps();
 
   setTool('select');
@@ -1447,6 +1466,15 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
     const latin = (s) => /^[\x00-\xff]*$/.test(s);
     const helv = form.getDefaultFont(); // Helvetica: pdf-lib's own font for fields in Latin letters
     let thai = null;
+    // The font a text field asks for: its /DA names a font resource (/F1 10 Tf), whose /BaseFont is in the form's /DR.
+    const fieldFont = (fld) => {
+      try {
+        const res = /\/([^\s/]+)\s+[\d.]+\s+Tf/.exec(fld.acroField.getDefaultAppearance() || '')?.[1]; if (!res) return '';
+        const N = PDFLib.PDFName.of; const fonts = form.acroForm.dict.lookup(N('DR'))?.lookup(N('Font'));
+        const base = fonts?.lookup(N(res))?.lookup(N('BaseFont'));
+        return (base ? base.decodeText?.() || base.asString?.() || String(base) : res).replace(/^\//, '').replace(/^[A-Z]{6}\+/, '').replace(/[-,](Regular|Roman)$/i, '');
+      } catch { return ''; }
+    };
     const thaiFont = () => thai ||= (async () => { out.registerFontkit(await loadFontkit()); return out.embedFont(await fontFile('Sarabun-Regular.ttf'), { subset: false }); })();
     const names = [...new Set(flatten ? fields.map((f) => f.name) : Object.keys(vals))];
     const setAll = async (asText) => {
@@ -1456,7 +1484,7 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
         try {
           if (fld instanceof PDFLib.PDFTextField) {
             const s = String(v ?? '');
-            if (asText) { fld.setText(''); fld.updateAppearances(helv); if (s.trim()) fields.filter((x) => x.name === name).forEach((x) => later.push({ f: x, s })); }
+            if (asText) { const fam = fieldFont(fld); fld.setText(''); fld.updateAppearances(helv); if (s.trim()) fields.filter((x) => x.name === name).forEach((x) => later.push({ f: x, s, fam })); }
             else { fld.setText(s || undefined); if (latin(s)) fld.updateAppearances(helv); else { fld.updateAppearances(await thaiFont()); thaiNeeded = true; } }
           } else if (fld instanceof PDFLib.PDFCheckBox) { if (v) fld.check(); else fld.uncheck(); }
           else if (fld instanceof PDFLib.PDFRadioGroup) { // a PDF with an option list names its choices 0, 1, 2 in the buttons
@@ -1476,23 +1504,48 @@ export async function openPdfEditor(root, { bytes, name, draft = null, t = (en) 
       catch (err) { console.warn('flatten', err); later.length = 0; await setAll(false); notes.push('the form could not be flattened, so its fields were filled in and left to edit'); flatten = false; }
     }
     if (!flatten && thaiNeeded) form.acroForm.dict.set(PDFLib.PDFName.of('NeedAppearances'), PDFLib.PDFBool.True);
-    for (const { f, s } of later) { // flattened text answers, in the field's box, as real text
+    for (const { f, s, fam } of later) { // flattened text answers, in the field's box, as real text
       const n = pages.indexOf(orig[f.page]); const pv = pages[n]; const [x, y, w, h] = f.rect; const size = autoSize(f); const lh = 1.15;
+      // the site's nearest font to the field's own; Thai in a field set in a Latin-only PDF font (Helvetica, Times)
+      // is written in Sarabun, as before
+      const near = fam ? siteFont(fam) : 'Sarabun';
+      const family = /[฀-๿]/.test(s) && (near === 'Arial' || near === 'Times New Roman') ? 'Sarabun' : near;
+      await loadFonts([family]);
       let runs = [{ t: s }];
       if (f.multiline) { // wrapped where the screen wraps it, in the same font and width
-        const d = document.createElement('div'); d.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;white-space:pre-wrap;width:${(w - 4) * pv.scale}px;font-size:${size * pv.scale}px;font-family:${fontStack('Sarabun')};line-height:${lh}`;
+        const d = document.createElement('div'); d.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;white-space:pre-wrap;width:${(w - 4) * pv.scale}px;font-size:${size * pv.scale}px;font-family:${fontStack(family)};line-height:${lh}`;
         d.textContent = s; pv.boxes.append(d); runs = wrapRunsIn(d, runs); d.remove();
       }
       const top = f.multiline ? y + 2 : y + (h - size * lh) / 2;
-      await writer.draw(outPages[n], { x: x + 2, y: top, size, color: '#000000', runs, align: f.align === 'left' ? undefined : f.align, wrap: w - 4 }, (xx, yy) => P0(n, [xx, yy]), { lineHeight: lh, fontFamily: () => 'Sarabun' });
+      await writer.draw(outPages[n], { x: x + 2, y: top, size, color: '#000000', runs, align: f.align === 'left' ? undefined : f.align, wrap: w - 4 }, (xx, yy) => P0(n, [xx, yy]), { lineHeight: lh, fontFamily: () => family });
     }
     if (bad) notes.push(`${bad} form field${bad > 1 ? 's' : ''} could not be filled in`);
     return notes;
   }
 
   // goTo(n): scroll to the PDF's own page n (added blank pages are not counted), as a finding of the Number check does.
-  const goTo = (n) => { const p = orig[n - 1]; if (!p) return; p.el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); p.el.classList.remove('mk-flash'); void p.el.offsetWidth; p.el.classList.add('mk-flash'); };
-  return { marks: () => structuredClone(st.marks), isDirty: () => st.dirty, clean: () => { st.dirty = false; }, exportPdf, notes: () => exportNotes, name, doc, goTo, formFields: new Set(fields.map((f) => f.name)).size };
+  // find: text to mark on that page for a few seconds (a match of Find in files), through the page's text layer.
+  const goTo = (n, find) => {
+    const p = orig[n - 1]; if (!p) return; p.el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    p.el.classList.remove('mk-flash'); void p.el.offsetWidth; p.el.classList.add('mk-flash');
+    if (find) markText(p, find).catch(() => {});
+  };
+  async function markText(p, find) {
+    const fold = (s) => s.replace(/\s+/g, '').toLowerCase(); const want = fold(find); if (!want) return;
+    let spans = [];
+    for (let k = 0; k < 50; k++) { // the text layer is drawn once the page is near the view
+      spans = [...p.text.querySelectorAll('span')].filter((x) => !x.querySelector('span') && x.textContent.trim());
+      if (spans.length) break; await new Promise((r) => setTimeout(r, 100));
+    }
+    let all = ''; const owner = [];
+    spans.forEach((sp, i) => { const t = fold(sp.textContent); all += t; for (let j = 0; j < t.length; j++) owner.push(i); });
+    const at = all.indexOf(want); if (at < 0) return; // Thai the PDF draws damaged, or a page read by OCR: the page ring is enough
+    const hit = [...new Set(owner.slice(at, at + want.length))].map((i) => spans[i]);
+    hit.forEach((sp) => sp.classList.add('mk-hit'));
+    hit[0].scrollIntoView({ block: 'center', behavior: 'auto' });
+    setTimeout(() => hit.forEach((sp) => sp.classList.remove('mk-hit')), 4000);
+  }
+  return { marks: () => structuredClone(st.marks), isDirty: () => st.dirty, clean: () => { st.dirty = false; }, exportPdf, notes: () => exportNotes, name, doc, goTo, formFields: new Set(fields.map((f) => f.name)).size, formLeftOut: { sign: leftOut.sign.size, calc: leftOut.calc.size } };
 }
 
 // A text box drawn by the browser at 4x (so Thai vowels and tone marks are placed correctly), as PNG bytes, its size

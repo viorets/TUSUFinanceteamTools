@@ -112,7 +112,9 @@ export async function isScan(page, OPS) {
 
 // Draws a pdf.js page as one JPEG on a new page of out, the same size, and returns the new page (no /Rotate yet:
 // the caller sets it). The text of the page is not kept.
-export async function redrawPage(out, page, { dpi = 150, q = 0.75 } = {}) {
+export async function redrawPage(out, page, o = {}) { return placeJpeg(out, await pageJpeg(page, o)); }
+// The page drawn as JPEG bytes: { bytes, W, H } (W, H: the page size in points), so the caller can weigh it first.
+export async function pageJpeg(page, { dpi = 150, q = 0.75 } = {}) {
   const [x1, y1, x2, y2] = page.view; const W = x2 - x1; const H = y2 - y1;
   const k = Math.min(dpi / 72, Math.sqrt(16e6 / (W * H))); // under iPad Safari's canvas limit
   const vp = page.getViewport({ scale: k, rotation: 0 });
@@ -120,7 +122,10 @@ export async function redrawPage(out, page, { dpi = 150, q = 0.75 } = {}) {
   const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
   await page.render({ canvasContext: ctx, viewport: vp }).promise;
   const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', q)); c.width = c.height = 0;
-  const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), W, H };
+}
+export async function placeJpeg(out, { bytes, W, H }) {
+  const img = await out.embedJpg(bytes);
   const pg = out.addPage([W, H]); pg.drawImage(img, { x: 0, y: 0, width: W, height: H });
   return pg;
 }

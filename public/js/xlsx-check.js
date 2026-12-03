@@ -145,7 +145,24 @@ export function checkWorkbook(model) {
       }
     }
   }
-  return out;
+  return foldNotes(out, model.sheets.length);
+}
+
+// The same note on 3 or more sheets ("column P is hidden" on each project sheet) becomes one note, so it does not
+// bury the real findings. It points to the first of those sheets.
+function foldNotes(out, nSheets) {
+  const core = (f) => f.text.replace(/^\$?[A-Z]{1,3}\$?\d+: /, '');
+  const groups = new Map();
+  out.forEach((f) => { if (f.kind !== 'info' || f.type !== 'hidden' || /^Sheet "/.test(f.text)) return; const k = `${f.type}|${core(f)}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+  const drop = new Set();
+  groups.forEach((fs) => {
+    const sheets = [...new Set(fs.map((f) => f.sheet))]; if (sheets.length < 3) return;
+    fs.slice(1).forEach((f) => drop.add(f));
+    const c = core(fs[0]); const all = sheets.length === nSheets;
+    fs[0].text = `${c.replace(/ (is|are) hidden$/, '')} ${/ are hidden$/.test(c) ? 'are' : 'is'} hidden on ${all ? 'every sheet' : `${sheets.length} sheets`}`;
+    fs[0].detail = `${fs[0].detail}${all ? '' : ` Sheets: ${sheets.slice(0, 6).join(', ')}${sheets.length > 6 ? '…' : ''}.`}`.trim();
+  });
+  return out.filter((f) => !drop.has(f));
 }
 const colNum = (s) => [...s.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
 

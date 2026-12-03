@@ -154,6 +154,8 @@
 #mk-check[aria-expanded="true"] { background: var(--tint); color: var(--primary-text); }
 /* A page a finding points to: a short ring, so the eye finds it after the scroll. */
 .mk-page.mk-flash { animation: mk-flash 1.4s var(--ease-out, ease-out); }
+/* A match from Find in files, marked on the page for a few seconds (the text layer's own text stays see-through) */
+.mk-page .textLayer span.mk-hit { background: rgba(250, 204, 21, .55); border-radius: 2px; box-shadow: 0 0 0 2px rgba(250, 204, 21, .55); }
 @keyframes mk-flash { 0%, 40% { box-shadow: 0 0 0 4px var(--accent), 0 2px 10px rgba(0, 0, 0, .12); } 100% { box-shadow: 0 2px 10px rgba(0, 0, 0, .12); } }
 
 /* Stamp and sign: add an image, recent images (kept in this browser), then tap the page */
@@ -175,6 +177,12 @@
 .mk-page .mk-ff { position: absolute; box-sizing: border-box; margin: 0; min-height: 0; padding: 0 calc(2px * var(--scale-factor, 1)); border: 1px solid rgba(27, 73, 101, .35); border-radius: 2px; background: rgba(204, 223, 255, .55); color: #000; font-family: "Sarabun", "TH Sarabun New", sans-serif; line-height: 1.15; letter-spacing: 0; }
 .mk-page textarea.mk-ff { resize: none; padding-top: 1px; overflow: hidden; }
 .mk-page .mk-ff:focus { outline: 2px solid #2babc2; outline-offset: 0; background: rgba(255, 255, 255, .92); }
+.mk-page .mk-ff { height: var(--ff-h); font-size: var(--ff-size); }
+/* iPad Safari zooms the page into a field with text under 16 px: while typing on a touch screen, the text is 16 px
+   and the box grows to hold it; on blur it goes back to the PDF's size. */
+@media (pointer: coarse) {
+  .mk-page .mk-ff:is(input[type="text"], textarea, select):focus { font-size: max(16px, var(--ff-size)); height: max(var(--ff-h), 1.35em); z-index: 2; }
+}
 .mk-page .mk-ff:disabled { background: transparent; border-color: transparent; color: #000; opacity: 1; }
 .mk-page :is(.mk-ff-check, .mk-ff-radio) { padding: 0; accent-color: #1b4965; cursor: pointer; }
 .mk:not([data-tool="select"]) .mk-ff { background: rgba(204, 223, 255, .3); }

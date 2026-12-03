@@ -9,7 +9,7 @@
 import { loadLibs } from './pdf-markup.js';
 import { noticeBox, BI, openCard } from './view-tools.js';
 import { jszip } from './libs.js';
-import { parseRange, splitPlan, pagesLabel, NUM_FORMATS, NUM_PLACES, NUM_FONTS, addPageNumbers, SHRINK, isScan, redrawPage } from './pdf-pages.js';
+import { parseRange, splitPlan, pagesLabel, NUM_FORMATS, NUM_PLACES, NUM_FONTS, addPageNumbers, SHRINK, isScan, pageJpeg, placeJpeg } from './pdf-pages.js';
 export { BI }; // the icons now live in view-tools.js
 export { parseRange };
 
@@ -315,6 +315,15 @@ export function openPdfMerge(root, { download }) {
     const base = outName().replace(/\.pdf$/i, '');
     return { groups: p.groups.map((g) => g.map((i) => st.tiles[i])), names: p.groups.length > 1 ? p.groups.map((g) => `${base} (pages ${pagesLabel(g)}).pdf`) : [outName()] };
   }
+  // The page number and smaller-scan choices are kept in this browser (not whether they are on).
+  const KEEP = ['#mgNumFmt', '#mgNumPos', '#mgNumSize', '#mgNumFont', '#mgShrinkWhich', '#mgShrinkQ']; const keepKey = 'mg-options';
+  try {
+    const kept = JSON.parse(localStorage.getItem(keepKey) || '{}');
+    KEEP.forEach((s) => { const el = $(s); const v = kept[s.slice(1)]; if (v == null) return; if (el.tagName !== 'SELECT' || [...el.options].some((x) => x.value === v)) el.value = v; });
+  } catch { /* nothing kept */ }
+  KEEP.forEach((s) => $(s).addEventListener('change', () => {
+    try { localStorage.setItem(keepKey, JSON.stringify(Object.fromEntries(KEEP.map((k) => [k.slice(1), $(k).value])))); } catch { /* not kept */ }
+  }));
   syncOpts();
 
   // ---------- writing the PDF ----------
@@ -322,7 +331,7 @@ export function openPdfMerge(root, { download }) {
   const scans = new Map(); // `${fid}:${i}` -> is that page a scan
   async function build(tiles, o, say = status) {
     const [pdfjs, PDFLib] = await loadLibs();
-    const out = await PDFLib.PDFDocument.create(); const src = new Map(); let redrawn = 0;
+    const out = await PDFLib.PDFDocument.create(); const src = new Map(); let redrawn = 0; let kept = 0;
     for (const f of st.files) {
       if (!tiles.some((t) => t.fid === f.id)) continue;
       try { src.set(f.id, await PDFLib.PDFDocument.load(f.bytes, { ignoreEncryption: true })); }
@@ -335,8 +344,14 @@ export function openPdfMerge(root, { download }) {
         if (o.shrink.which === 'scan' && !scans.has(key)) scans.set(key, await isScan(page, pdfjs.OPS));
         if (o.shrink.which === 'all' || scans.get(key)) {
           say(`Re-drawing page ${k + 1} of ${tiles.length}…`);
-          const pg = await redrawPage(out, page, o.shrink); pg.setRotation(PDFLib.degrees((page.rotate + t.rot) % 360)); redrawn++;
-          continue;
+          // a page that is already a small scan can come out larger: weigh both and keep the smaller
+          const jpg = await pageJpeg(page, o.shrink);
+          const one = await PDFLib.PDFDocument.create(); const [cp] = await one.copyPages(src.get(t.fid), [t.i]); one.addPage(cp);
+          if (jpg.bytes.length < (await one.save()).length) {
+            const pg = await placeJpeg(out, jpg); pg.setRotation(PDFLib.degrees((page.rotate + t.rot) % 360)); redrawn++;
+            continue;
+          }
+          kept++;
         }
       }
       const [pg] = await out.copyPages(src.get(t.fid), [t.i]);
@@ -350,7 +365,7 @@ export function openPdfMerge(root, { download }) {
       notes = await addPageNumbers(out, PDFLib, { ...o.num, skip });
     }
     out.setProducer('TUSU Finance Team Tools');
-    return { bytes: await out.save(), redrawn, notes };
+    return { bytes: await out.save(), redrawn, kept, notes };
   }
   const outName = () => { const n = ($('#mgName').value.trim() || 'merged').replace(/[\\/:*?"<>|]/g, '_'); return /\.pdf$/i.test(n) ? n : `${n}.pdf`; };
   // Chrome and Edge ask where to save (Save as) before the work starts; elsewhere the file downloads under its name.
@@ -362,23 +377,27 @@ export function openPdfMerge(root, { download }) {
       catch (err) { if (err.name === 'AbortError') return; handle = null; }
     }
     try {
-      const { bytes, what } = await make();
-      if (handle) { const w = await handle.createWritable(); await w.write(bytes); await w.close(); status(`Saved ${handle.name} (${what}, ${size(bytes.length)})`); }
-      else { download(bytes, name, zip ? 'application/zip' : 'application/pdf'); status(`${name} downloaded (${what}, ${size(bytes.length)})`); }
+      const { bytes, what, was = 0 } = await make(); const sz = `${was ? `${size(was)} → ` : ''}${size(bytes.length)}`;
+      if (handle) { const w = await handle.createWritable(); await w.write(bytes); await w.close(); status(`Saved ${handle.name} (${what}, ${sz})`); }
+      else { download(bytes, name, zip ? 'application/zip' : 'application/pdf'); status(`${name} downloaded (${what}, ${sz})`); }
     } catch (err) { status(err.message); }
   }
   // What else to say after saving: pages re-drawn, numbers' font notes.
   const extra = (o, rs) => {
-    const r = rs.reduce((s, x) => s + x.redrawn, 0); const notes = [...new Set(rs.flatMap((x) => x.notes))];
-    return [o.shrink ? (r ? `${r} page${r === 1 ? '' : 's'} re-drawn smaller` : 'no scanned pages found, so nothing was re-drawn') : '', ...notes].filter(Boolean).map((x) => ` · ${x}`).join('');
+    const r = rs.reduce((s, x) => s + x.redrawn, 0); const kept = rs.reduce((s, x) => s + x.kept, 0); const notes = [...new Set(rs.flatMap((x) => x.notes))];
+    const shrunk = r ? `${r} page${r === 1 ? '' : 's'} re-drawn smaller` : kept ? '' : 'no scanned pages found, so nothing was re-drawn';
+    const keptNote = kept ? `${kept} page${kept === 1 ? ' was' : 's were'} already small, so ${kept === 1 ? 'it was' : 'they were'} kept as ${kept === 1 ? 'it was' : 'they were'}` : '';
+    return [o.shrink ? shrunk : '', o.shrink ? keptNote : '', ...notes].filter(Boolean).map((x) => ` · ${x}`).join('');
   };
+  // The files' size before, for "4.2 MB → 1.1 MB" when scans are made smaller and every page is saved.
+  const before = (o) => (o.shrink ? st.files.filter((f) => st.tiles.some((t) => t.fid === f.id)).reduce((s, f) => s + f.bytes.byteLength, 0) : 0);
   $('#mgSave').onclick = async () => {
     const o = opts(); if (!o) return; const p = plan(); if (!p) return;
     const zip = p.groups.length > 1;
     await saveAs(zip ? outName().replace(/\.pdf$/i, '.zip') : outName(), zip, async () => {
       const rs = [];
       for (const [k, g] of p.groups.entries()) rs.push(await build(g, o, zip ? (t) => status(`File ${k + 1} of ${p.groups.length}: ${t}`) : status));
-      if (!zip) return { bytes: rs[0].bytes, what: `${st.tiles.length} pages${extra(o, rs)}` };
+      if (!zip) return { bytes: rs[0].bytes, what: `${st.tiles.length} pages${extra(o, rs)}`, was: before(o) };
       const JSZip = await jszip(); const z = new JSZip(); rs.forEach((r, k) => z.file(p.names[k], r.bytes));
       status('Putting the files in one ZIP…');
       return { bytes: await z.generateAsync({ type: 'uint8array' }), what: `${rs.length} PDFs${extra(o, rs)}` };

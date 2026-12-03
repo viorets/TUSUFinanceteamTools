@@ -100,13 +100,22 @@ const rowKey = (row) => (row || []).map((v) => same(val(v))).join('\u0001');
  * [{ kind: 'changed', ra, rb, c, before, after, diff? } | { kind: 'added', rb, row } | { kind: 'removed', ra, row }]
  * (ra, rb: 0-based row numbers on each side; c: 0-based column). key: a 0-based column whose values match rows
  * (an account code) instead of their order.
+ * formulas: { A, B } grids of the same shape with { n, t } per formula cell (n: the formula relative to its cell, so
+ * copies read alike; t: as written). Then a cell whose value is the same but whose formula changed is listed too:
+ * { kind: 'formula', ra, rb, c, before, after } (before, after: the formulas as written, '' for a typed value).
  */
-export function compareRows(A, B, Diff, { key = null } = {}) {
+export function compareRows(A, B, Diff, { key = null, formulas = null } = {}) {
   const out = [];
+  const fOf = (F, r, c) => F?.[r]?.[c] || null;
   const cells = (ra, rb) => {
     const a = A[ra] || []; const b = B[rb] || [];
     for (let c = 0; c < Math.max(a.length, b.length); c++) {
-      if (eq(a[c], b[c])) continue;
+      if (eq(a[c], b[c])) {
+        if (!formulas) continue;
+        const fa = fOf(formulas.A, ra, c); const fb = fOf(formulas.B, rb, c);
+        if ((fa?.n || '') !== (fb?.n || '')) out.push({ kind: 'formula', ra, rb, c, before: fa ? `=${fa.t}` : '', after: fb ? `=${fb.t}` : '' });
+        continue;
+      }
       const ch = { kind: 'changed', ra, rb, c, before: val(a[c]), after: val(b[c]) };
       if (typeof a[c] === 'number' && typeof b[c] === 'number') ch.diff = b[c] - a[c];
       out.push(ch);
@@ -127,7 +136,7 @@ export function compareRows(A, B, Diff, { key = null } = {}) {
   const likeRow = (x, y) => { const a = A[x] || []; const b = B[y] || []; const n = Math.max(a.length, b.length) || 1; let s = 0; for (let c = 0; c < n; c++) if (eq(a[c], b[c]) && same(val(a[c])) !== '') s++; return s / n; };
   for (let k = 0; k < parts.length; k++) {
     const p = parts[k];
-    if (!p.added && !p.removed) { ra += p.count; rb += p.count; continue; }
+    if (!p.added && !p.removed) { if (formulas) for (let n = 0; n < p.count; n++) cells(ra + n, rb + n); ra += p.count; rb += p.count; continue; }
     let rem = []; let add = [];
     if (p.removed) { rem = p.value.map(() => ra++); if (parts[k + 1]?.added) add = parts[++k].value.map(() => rb++); }
     else { add = p.value.map(() => rb++); if (parts[k + 1]?.removed) rem = parts[++k].value.map(() => ra++); }

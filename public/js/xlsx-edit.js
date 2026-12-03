@@ -167,6 +167,12 @@ export async function openXlsxEditor(root, bytes) {
     const dW = Math.round((ws.properties.defaultColWidth || 8.43) * 7 + 5); const dH = Math.round((ws.properties.defaultRowHeight || 15) * 4 / 3);
     const colW = new Float64Array(nC + 2); const rowH = new Float64Array(nR + 2);
     for (let c = 1; c <= nC; c++) { const col = c <= ws.columnCount + 1 ? ws.getColumn(c) : null; colW[c] = col?.hidden ? 0 : col?.width ? Math.round(col.width * 7 + 5) : dW; }
+    if (showF) { // as in Excel: while formulas show, a column widens to its longest formula (up to about 40 characters)
+      ws.eachRow({ includeEmpty: false }, (row) => row.eachCell({ includeEmpty: false }, (cell) => {
+        if (!cell.formula || !colW[cell.col] || (cell.isMerged && cell.master !== cell)) return;
+        colW[cell.col] = Math.max(colW[cell.col], Math.min(40, cell.formula.length + 1) * 7 + 9);
+      }));
+    }
     for (let r = 1; r <= nR; r++) {
       const row = r <= ws.rowCount ? ws.findRow(r) : null;
       if (row?.hidden || v.filter?.hidden.has(r)) { rowH[r] = 0; continue; }
@@ -490,7 +496,7 @@ export async function openXlsxEditor(root, bytes) {
     const t = traced(); const n = t.here.length + t.elsewhere.length;
     status(n ? `Trace: ${addr(cell.row, cell.col)} reads ${t.here.map((r) => (r.r1 === r.r2 && r.c1 === r.c2 ? addr(r.r1, r.c1) : `${addr(r.r1, r.c1)}:${addr(r.r2, r.c2)}`)).concat(t.elsewhere).join(', ')}` : `Trace: ${addr(cell.row, cell.col)} reads no cells`);
   };
-  $('#xe-showf').onclick = () => { showF = !showF; setPressed(rb, 'xe-showf', showF); paint(); };
+  $('#xe-showf').onclick = () => { showF = !showF; setPressed(rb, 'xe-showf', showF); buildGeo(); paint(); }; // the widths come back when it is off
   $('#xe-trace').onclick = () => { trace = !trace; setPressed(rb, 'xe-trace', trace); if (trace) traceNote(); else status('Trace is off'); paint(); };
 
   // The workbook as xlsx-check.js reads it: every filled cell, its formula, its result now, the hidden rows, columns
@@ -519,13 +525,13 @@ export async function openXlsxEditor(root, bytes) {
     const btn = $('#xe-check');
     if (!side) {
       side = document.createElement('aside'); side.className = 'vt-side'; side.id = 'xe-checkside'; side.setAttribute('aria-label', 'Workbook check');
-      side.innerHTML = `<div class="vt-side-head"><button type="button" class="vt-side-btn" id="xe-recheck">Check again</button><button type="button" class="vt-side-x" title="Close" aria-label="Close the check">${BI.close}</button></div><div class="vt-side-body"></div>`;
+      side.innerHTML = '<div class="vt-side-body"></div>';
       box.append(side); btn.setAttribute('aria-controls', side.id);
       const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); if (document.activeElement !== btn) grid.focus(); }; // Check sits in a ribbon tab that may be closed now
-      side.querySelector('.vt-side-x').onclick = close;
       side.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-      side.querySelector('#xe-recheck').onclick = () => runCheck();
-      panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Workbook check', empty: 'No formula errors, numbers stored as text, formulas out of line or short SUM ranges.', onPick: (it) => {
+      const again = document.createElement('button'); again.type = 'button'; again.className = 'vt-side-btn'; again.id = 'xe-recheck'; again.textContent = 'Check again';
+      again.onclick = () => runCheck();
+      panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Workbook check', empty: 'No formula errors, numbers stored as text, formulas out of line or short SUM ranges.', onClose: close, closeLabel: 'Close the check', actions: [again], onPick: (it) => {
         const i = wb.worksheets.findIndex((s) => s.name === it.sheet); if (i >= 0 && wb.worksheets[i] !== ws) showSheet(i);
         select(it.r || 1, it.c || 1);
         // the cell may sit under the panel: scroll the grid until it is clear of it

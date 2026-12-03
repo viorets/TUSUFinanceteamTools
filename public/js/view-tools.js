@@ -324,13 +324,18 @@ export function progress(host, { label = 'Working', onCancel = () => {} } = {}) 
  * detail, ...anything onPick needs }]. noun: what the count counts ['finding', 'findings']. Returns { set(items, note?), clear() }.
  */
 const KINDS = { error: 'Errors', warn: 'To check', info: 'Notes' };
-export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found.', onPick = () => {}, noun = ['finding', 'findings'] } = {}) {
+// onClose: a Close button beside the title (closeLabel names it). actions: buttons placed under the note, so the
+// title comes first, for the eye and for a screen reader.
+export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found.', onPick = () => {}, noun = ['finding', 'findings'], onClose = null, closeLabel = 'Close', actions = [] } = {}) {
   const el = document.createElement('section'); el.className = 'vt-find';
   const hid = `vt-fh-${Math.random().toString(36).slice(2, 8)}`;
   el.setAttribute('aria-labelledby', hid);
-  el.innerHTML = `<div class="vt-find-top"><h3 id="${hid}">${escH(title)}</h3><span class="vt-find-n" aria-live="polite"></span></div>
+  el.innerHTML = `<div class="vt-find-top"><h3 id="${hid}">${escH(title)}</h3><span class="vt-find-n" aria-live="polite"></span>${onClose ? `<button type="button" class="vt-side-x vt-find-x" title="Close" aria-label="${escH(closeLabel)}">${BI.close}</button>` : ''}</div>
+    <p class="vt-find-note" hidden></p>${actions.length ? '<div class="vt-find-acts"></div>' : ''}
     <div class="vt-find-tools"><div class="vt-find-kinds" role="group" aria-label="Show"></div><input type="search" class="vt-find-q" placeholder="Filter" aria-label="Filter the findings"></div>
-    <p class="vt-find-note" hidden></p><div class="vt-find-list"></div>`;
+    <div class="vt-find-list"></div>`;
+  if (onClose) el.querySelector('.vt-find-x').onclick = onClose;
+  if (actions.length) el.querySelector('.vt-find-acts').append(...actions);
   host.replaceChildren(el);
   const list = el.querySelector('.vt-find-list'); const kindsEl = el.querySelector('.vt-find-kinds'); const q = el.querySelector('.vt-find-q');
   let items = []; let kind = 'all';
