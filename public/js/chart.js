@@ -5,7 +5,7 @@
 import { xlsx, plotly } from './libs.js';
 import { gradientize } from './gradient.js';
 import { forEditing } from './chart-svg.js';
-import { actionMenu, openCard } from './view-tools.js';
+import { actionMenu, fileOk, notOurs, openCard } from './view-tools.js';
 import { pairHex } from './hex-color.js';
 import { currentTheme, CHART_FONTS, fontStack } from './themes.js';
 
@@ -80,6 +80,7 @@ export function openChart(root) {
     };
 
     fileInput.addEventListener('change', handleFileUpload);
+    $('cxOpen').addEventListener('click', () => fileInput.click());
 
     const updateTriggers = [
         chartTypeSelect, xAxisSelect, yAxisSelect, yAxis2Select,
@@ -141,11 +142,14 @@ export function openChart(root) {
         [xAxisSelect, yAxisSelect, yAxis2Select].forEach(s => { s.disabled = false; });
         $('chartEmpty').hidden = true; gd.hidden = false; exportSvgBtn.disabled = false;
         chartStatus(`${label} · ${rawData.length.toLocaleString()} rows, ${columns.length} columns`);
+        $('cxFileName').textContent = label; $('cxOpen').textContent = 'Open another file…';
         populateDropdowns(); buildFilters(); updateChart();
         return true;
     }
+    const ACCEPT = ['.xlsx', '.xls', '.csv']; const WHAT = 'Excel or CSV files (.xlsx, .xls, .csv)';
     function handleFileUpload(event) { const file = event.target.files[0]; event.target.value = ''; if (file) openFile(file); }
     async function openFile(file) {
+        if (!fileOk(file, ACCEPT)) { chartStatus(notOurs(file, WHAT), true); return; }
         chartStatus(`Opening ${file.name}…`);
         let XLSX, buf;
         try { XLSX = await xlsx(); } catch (err) { chartStatus(err.message, true); return; }
@@ -156,7 +160,7 @@ export function openChart(root) {
             if (!worksheet) throw new Error('no sheet');
             loadRows(XLSX.utils.sheet_to_json(worksheet), file.name);
         } catch (err) {
-            console.error(err);
+            console.warn(err);
             chartStatus(`${file.name} is not an Excel or CSV file this tool can read. Open an .xlsx, .xls or .csv file.`, true);
         }
     }
@@ -171,7 +175,7 @@ export function openChart(root) {
         icon: '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg>',
         heading: 'h3', title: 'Make a chart from an Excel sheet',
         text: 'Pick a sheet with column names in the first row, such as months and amounts. The chart takes the team colours, and the SVG pastes sharp into Word, PowerPoint and Canva.',
-        accept: ['.xlsx', '.xls', '.csv'], what: 'Excel or CSV files (.xlsx, .xls, .csv)', buttonId: 'chartOpen',
+        accept: ACCEPT, what: WHAT, buttonId: 'chartOpen',
         more: [{ id: 'chartExample', label: 'Try an example', run: example }],
         limit: '.xlsx, .xls or .csv · the file stays on this device', zone: root, onFiles: (fs) => openFile(fs[0]),
     });

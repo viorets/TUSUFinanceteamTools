@@ -98,6 +98,9 @@ input[type="color"] { touch-action: none; }
 .vt-modal h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.35; }
 .vt-modal p { margin: 8px 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
 .vt-modal ul { margin: 8px 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
+.vt-modal-field { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
+.vt-modal-field input { min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.vt-modal-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .vt-modal-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 20px; }
 .vt-modal-btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .vt-modal-btn.primary { border-color: transparent; background: var(--primary-fill); color: var(--on-primary); }

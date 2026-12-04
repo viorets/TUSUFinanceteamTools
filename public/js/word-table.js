@@ -8,6 +8,7 @@
 import { pairHex } from './hex-color.js';
 import { currentTheme } from './themes.js';
 import { xlsx, jszip } from './libs.js';
+import { fileOk, notOurs, openCard } from './view-tools.js';
 
 const STORE = 'word-table-v1';
 const MAX_COLS = 63; // Word's limit for one table
@@ -183,8 +184,10 @@ export function openWordTable(root, { download }) {
   const OPTIONS = [['header', 'Header Row'], ['first', 'First Column'], ['total', 'Total Row'], ['last', 'Last Column'], ['bandRows', 'Banded Rows'], ['bandCols', 'Banded Columns']];
   root.innerHTML = `
     <div class="sidebar wt-side">
-      <div class="control-group"><label for="wordFileInput">Upload Excel file</label><input type="file" id="wordFileInput" accept=".xlsx,.xls,.csv"></div>
-      <div class="control-group"><label for="sheetSelector">Sheet</label><select id="sheetSelector"><option value="">Upload a file first…</option></select></div>
+      <div class="control-group"><span class="wt-label" id="wtFileLbl">Excel or CSV file</span>
+        <div class="wt-file"><span class="wt-file-name" id="wtFileName" aria-describedby="wtFileLbl">No file yet</span><button type="button" class="gc-btn" id="wtOpen">Open a file…</button></div>
+        <input type="file" id="wordFileInput" accept=".xlsx,.xls,.csv" hidden></div>
+      <div class="control-group"><label for="sheetSelector">Sheet</label><select id="sheetSelector"><option value="">Open a file first…</option></select></div>
       <div class="control-group"><span class="wt-label" id="wtStyleLbl">Table style</span>
         <div class="wt-gallery" role="group" aria-labelledby="wtStyleLbl">${['Plain Tables', 'Grid Tables', 'List Tables'].map((g) => `<span class="wt-group">${g}</span>${STYLES.filter((s) => s.group === g).map((s) => `<button type="button" class="wt-tile" data-style="${s.id}" title="${s.name}" aria-label="${s.name}" aria-pressed="false"></button>`).join('')}`).join('')}</div>
         <p class="help-text wt-style-name" id="wtStyleName"></p></div>
@@ -209,7 +212,7 @@ export function openWordTable(root, { download }) {
       <p class="help-text" id="wtStatus" role="status"></p>
       <p class="help-text">Paste into Word, or open the .docx: the table keeps its borders, shading, bold and font, and its header row repeats on every page. Wide tables get a landscape page; a Word table holds at most 63 columns, so wider sheets become several tables. TH Sarabun New and the other fonts are used when they are installed on the computer that opens the file.</p>
     </div>
-    <div class="main-content wt-main"><div id="wordTableOutput" class="wt-paper"><p class="wt-empty">Upload an Excel file: its sheet appears here as a Word table in the style you pick.</p></div></div>`;
+    <div class="main-content wt-main"><div id="wordTableOutput" class="wt-paper"></div></div>`;
   const $ = (s) => root.querySelector(s);
   const status = (s) => { $('#wtStatus').textContent = s; };
   const MINI = [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']];
@@ -229,7 +232,7 @@ export function openWordTable(root, { download }) {
       b.onclick = () => { o.accent = c; save(); render(); }; return b;
     }));
     $('#wtWide').value = o.wide || 'auto'; $('#wtFont').value = o.font; $('#wtSize').value = o.size; $('#wtAlign').checked = o.alignNum; $('#wtFit').checked = o.fit;
-    $('#wordTableOutput').innerHTML = rows.length ? tableHtml(rows, o) : wb ? '<p class="wt-empty">This sheet is empty.</p>' : $('#wordTableOutput').innerHTML;
+    if (rows.length || wb) $('#wordTableOutput').innerHTML = rows.length ? tableHtml(rows, o) : '<p class="wt-empty">This sheet is empty.</p>'; // else the start card stays
     $('#copyTableBtn').disabled = $('#exportDocxBtn').disabled = !rows.length;
   }
   function loadSheet() {
@@ -242,15 +245,36 @@ export function openWordTable(root, { download }) {
   }
   const syncAccent = pairHex($('#wtAccent'));
   $('#wtAccent').addEventListener('input', (e) => { o.accent = e.target.value; save(); render(); });
-  $('#wordFileInput').onchange = async (e) => {
-    const f = e.target.files[0]; if (!f) return;
+  // Open: the card (button, drop, paste), the sidebar's Open a file…, or the Start page (wordFileInput).
+  const ACCEPT = ['.xlsx', '.xls', '.csv']; const WHAT = 'Excel or CSV files (.xlsx, .xls, .csv)';
+  const rowsWord = (n) => `${n.toLocaleString()} row${n === 1 ? '' : 's'}`;
+  async function openFile(f) {
+    if (!fileOk(f, ACCEPT)) { const m = notOurs(f, WHAT); status(m); card?.say(m); return; }
     try {
       wb = (await xlsx()).read(await f.arrayBuffer(), { type: 'array' });
       $('#sheetSelector').innerHTML = wb.SheetNames.map((n) => `<option>${esc(n)}</option>`).join('');
-      loadSheet(); status(`${f.name}: ${rows.length} rows`);
-    } catch { status('Could not read this file. Use an .xlsx, .xls or .csv file.'); }
+      $('#sheetSelector').disabled = false; loadSheet(); status(`${f.name}: ${rowsWord(rows.length)}`);
+      $('#wtFileName').textContent = f.name; $('#wtOpen').textContent = 'Open another file…';
+    } catch (err) { console.warn(err); const m = `${f.name} could not be read as a sheet. Open an .xlsx, .xls or .csv file.`; status(m); card?.say(m); }
+  }
+  $('#wordFileInput').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
+  $('#wtOpen').onclick = () => $('#wordFileInput').click();
+  // A small budget, to see the styles before opening a file of one's own.
+  const example = () => {
+    wb = null; rows = [['Item', 'Budget (฿)', 'Actual (฿)'], ['Venue', '12,000', '11,500'], ['Food', '8,500', '9,120'], ['Printing', '3,000', '2,640'], ['Transport', '4,500', '4,500'], ['Total', '28,000', '27,760']];
+    $('#sheetSelector').innerHTML = '<option>Example</option>'; $('#sheetSelector').disabled = true; $('#wtFileName').textContent = 'Example: event budget'; $('#wtOpen').textContent = 'Open a file…';
+    render(); status('Example: event budget · 6 rows');
   };
+  let card = null;
+  if (!rows.length) card = openCard($('#wordTableOutput'), {
+    icon: '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>',
+    title: 'Make a Word table from an Excel sheet',
+    text: 'Pick a sheet, then a table style from Word\'s gallery. Copy it into Word, or download a .docx whose header row repeats on every page.',
+    accept: ACCEPT, what: WHAT, buttonId: 'wtCardOpen', more: [{ id: 'wtExample', label: 'Try an example', run: example }],
+    limit: '.xlsx, .xls or .csv · the file stays on this device', zone: root, onFiles: (fs) => openFile(fs[0]),
+  });
   $('#sheetSelector').onchange = () => wb && loadSheet();
+  $('#sheetSelector').disabled = true; // until a file is open
   root.querySelector('.wt-gallery').addEventListener('click', (e) => { const b = e.target.closest('.wt-tile'); if (b) { o.style = b.dataset.style; save(); render(); } });
   root.querySelectorAll('[data-opt]').forEach((c) => c.addEventListener('change', () => { o[c.dataset.opt] = c.checked; save(); render(); }));
   $('#wtFont').onchange = (e) => { o.font = e.target.value; save(); render(); };

@@ -322,6 +322,10 @@
         .cx-group[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
         .cx-group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
         .cx-hint { margin: 6px 0 0; }
+        .cx-label { font-size: 13px; color: var(--ink-2); }
+        .cx-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+        .cx-file-name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--ink-2); }
+        .cx-file .gc-btn { min-height: 44px; margin: 0; }
         .cx-sub { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
         .cx-muted { margin: 0; font-size: 13px; color: var(--ink-2); }
         .control-row > .control-group { min-width: 0; }
@@ -395,6 +399,10 @@
         .wt-paper { width: 100%; min-height: 240px; box-sizing: border-box; padding: 32px; background: #ffffff; color: #000000; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); overflow: auto; }
         .wt-empty { color: var(--ink-2); text-align: center; margin: 48px auto; max-width: 44ch; line-height: 1.5; }
         .wt-label { font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+        .wt-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .wt-file-name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--ink-2); }
+        .wt-file .gc-btn { min-height: 44px; margin: 0; }
+        @media (pointer: coarse) { .wt-side .wt-opts label { min-height: 44px; } }
         .wt-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: center; }
         .wt-group { grid-column: 1 / -1; font-size: 11px; color: var(--ink-2); margin-top: 4px; }
         .wt-tile { display: grid; place-items: center; height: 46px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: #ffffff; cursor: pointer; }
@@ -515,8 +523,9 @@
             <fieldset class="cx-group">
                 <legend>Data</legend>
                 <div class="control-group">
-                    <label for="fileInput">Excel or CSV file</label>
-                    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" />
+                    <span class="cx-label" id="cxFileLabel">Excel or CSV file</span>
+                    <div class="cx-file"><span class="cx-file-name" id="cxFileName" aria-describedby="cxFileLabel">No file yet</span><button type="button" class="gc-btn" id="cxOpen">Open a file…</button></div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
                     <p class="help-text cx-hint">First sheet; the first row holds the column names.</p>
                 </div>
                 <div class="control-group">
@@ -773,7 +782,7 @@
     <!-- TOOL 3-5 LOGIC: PDF EDITING (editor module from TUSUFinanceFeedback), EXCEL and WORD EDITING (prototypes) -->
     <script type="module">
         // Shared and small: loaded with the page. Each tool's own code loads the first time the tool is shown (TOOLS below).
-        import { actionMenu, helpPop, noticeBox, toast, openCard, progress, findingsPanel, iconBtn, BI } from './js/view-tools.js';
+        import { actionMenu, askBox, fileOk, helpPop, noticeBox, notOurs, toast, openCard, progress, findingsPanel, iconBtn, BI } from './js/view-tools.js';
         import { markSaved } from './js/ribbon.js';
         import { viewControls } from './js/themes.js';
         import { jszip, xlsx } from './js/libs.js';
@@ -809,8 +818,9 @@
             const f = e.target.files[0]; e.target.value = '';
             const at = pendingAt.pdf; pendingAt.pdf = null; // a page to show (Find in files)
             if (!f) return;
+            if (!fileOk(f, CARDS.pdf.accept)) { const m = notOurs(f, CARDS.pdf.what); if (editor) status(m); else backToCard('pdf', m); return; }
             try { await startTool('pdfTool'); } catch { status('The PDF editor could not be loaded. Check the internet connection, then open the file again.'); return; }
-            if (editor?.isDirty() && !confirm('You have unsaved marks. Open another file anyway?')) return;
+            if (editor?.isDirty() && !await askBox('Marks not saved', 'This PDF has marks that are not downloaded or saved as a draft. Open another file anyway?', { ok: 'Open the file' })) return;
             const bytes = await f.arrayBuffer();
             fileName = f.name; draftKey = `markup-draft:${f.name}:${bytes.byteLength}`; pdfLocked = isLocked(bytes);
             let draft = null;
@@ -829,7 +839,13 @@
                 if (at?.page) editor.goTo(at.page, at.find); // the match is marked on the page for a moment
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
                 else fontCaution(editor.doc, f.name).catch((err) => console.warn('font check', err));
-            } catch (err) { editor = null; status(err.message); console.error(err); }
+            } catch (err) {
+                editor = null; console.warn(err);
+                // pdf.js's own words ("Invalid PDF structure.") mean nothing to the reader: say what to do instead
+                const m = /password/i.test(err.name + err.message) ? `${f.name} needs a password to open. Open it in Acrobat with the password, save a copy without one, and open that.`
+                    : `${f.name} could not be opened: it is not a PDF, or it is damaged. Try another copy, or open it in the tool for its type from Start.`;
+                backToCard('pdf', m); status(m);
+            }
         };
 
         // Caution when the PDF uses fonts this site does not have (js/pdf-realtext.js FACES): the page still shows them
@@ -858,7 +874,7 @@
         // Download as: the marked PDF, or the PDF's text (js/pdf-text.js) as Markdown or Word, or opened in the
         // Markdown editor. The text comes from what the PDF holds, not from the marks.
         const PDF_FORMATS = [['pdf', 'Marked PDF (.pdf)', 'The PDF with your marks'], ['docx', 'Word (.docx)', 'The text with headings, lists and tables'],
-            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download'],
+            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download'], ['docxedit', 'Open in Word editor', 'The text as a Word file, to edit before downloading'], ['xlsxedit', 'Open in Excel editor', 'The tables as a workbook, to check and edit'],
             ['check', 'Check numbers…', 'Add up the totals again and compare amounts in words with their figures (also the button beside Download)']];
         // A form PDF: the answers can also be made part of the page, so they can no longer be changed (flattened).
         const PDF_FLAT = ['pdfflat', 'Filled form, flattened (.pdf)', 'The answers become part of the page and can no longer be changed'];
@@ -913,21 +929,23 @@
             const tables = r.blocks.filter((b) => b.type === 'table').length;
             const done = `${r.pages} page${r.pages > 1 ? 's' : ''}${tables ? `, ${tables} table${tables > 1 ? 's' : ''}` : ''}`;
             const tail = notes.length ? `. Note: ${notes.join('; ')}.` : '';
-            if (fmt === 'docx') {
+            if (fmt === 'docx' || fmt === 'docxedit') {
                 const out = await blocksToDocx(r.blocks, { JSZip: await zipLib(), font: r.font, size: r.size, page: r.page, title: base });
+                if (fmt === 'docxedit') { await openIn('docx', new File([out], `${base}.docx`, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); return; }
                 download(out, `${base}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
                 status(`${base}.docx downloaded (${done}${r.font ? `, font ${r.font}` : ''})${tail}`); return;
             }
-            if (fmt === 'xlsx') { // js/tables-xlsx.js: one sheet per table, named by its page ("p3 table 1")
+            if (fmt === 'xlsx' || fmt === 'xlsxedit') { // js/tables-xlsx.js: one sheet per table, named by its page ("p3 table 1")
                 const tbs = r.blocks.filter((b) => b.type === 'table');
                 if (!tbs.length) { status(`No tables found in ${fileName}${tail}`); return; }
                 const [XLSX, { tablesToXlsx }] = await Promise.all([xlsx(), import('./js/tables-xlsx.js')]);
                 const per = {};
                 const out = tablesToXlsx(XLSX, tbs.map((b) => { per[b.pg] = (per[b.pg] || 0) + 1; return { name: `p${b.pg} table ${per[b.pg]}`, rows: cellRows(b) }; }));
+                if (fmt === 'xlsxedit') { await openIn('xlsx', new File([out], `${base} (tables).xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); return; }
                 download(out, `${base} (tables).xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
                 status(`${base} (tables).xlsx downloaded (${tbs.length} table${tbs.length > 1 ? 's' : ''}, one sheet each)${tail}`); return;
             }
-            if (fmt === 'mdedit') { if ((await startTool('mdTool')).open(`${base}.md`, text, `${base}.md from the PDF (${done})${tail}`)) { switchTab('mdTool', document.querySelector('[aria-controls="mdTool"]')); status(`Opened in the Markdown editor (${done})${tail}`); } return; }
+            if (fmt === 'mdedit') { if (await (await startTool('mdTool')).open(`${base}.md`, text, `${base}.md from the PDF (${done})${tail}`)) { switchTab('mdTool', document.querySelector('[aria-controls="mdTool"]')); status(`Opened in the Markdown editor (${done})${tail}`); } return; }
             download(new TextEncoder().encode(text), `${base}.md`, 'text/markdown;charset=utf-8');
             status(`${base}.md downloaded (${done})${tail}`);
         }
@@ -1041,11 +1059,13 @@
                 accept: ['.xlsx'], what: 'Excel workbooks (.xlsx)', limit: 'Excel workbook (.xlsx) · charts, images and pivot tables are not kept',
                 help: 'Click a cell and type (F2 or double-click edits it). Drag or Shift+click to select a range; copy and paste work with Excel. Drag the small square to fill a series. The Name Box jumps to an address; sheets are tabs at the bottom.' },
             docx: { icon: edIc('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'), title: 'Edit a Word file',
-                text: 'Edit the page as in Word: fonts, colours, lists, styles, text boxes and shapes. Download it as .docx, or export PDF, text, Markdown or HTML.',
+                text: 'Edit the page as in Word: fonts, colours, lists, styles, text boxes and shapes. Download it as .docx, PDF, text, Markdown or HTML.',
                 accept: ['.docx'], what: 'Word documents (.docx)', limit: 'Word document (.docx) · shown in pages with headers and footers',
                 help: 'Enter starts a new paragraph. Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser. Find &amp; export finds and replaces text. Insert draws text boxes, lines, arrows, rectangles and pen strokes.' },
         };
-        ['pdf', 'xlsx', 'docx'].forEach((k) => openCard($(`${k}Editor`), { ...CARDS[k], zone: $(`${k}Tool`), onFiles: (fs) => feed($(`${k}FileInput`), fs) }));
+        // backToCard: the card again, with a message (a file that could not be opened)
+        const backToCard = (k, msg) => openCard($(`${k}Editor`), { ...CARDS[k], zone: $(`${k}Tool`), onFiles: (fs) => feed($(`${k}FileInput`), fs) }).say(msg);
+        ['pdf', 'xlsx', 'docx'].forEach((k) => backToCard(k, ''));
 
         // Excel and Word drafts: the edited file itself, kept in this browser (IndexedDB: files can be several MB).
         const drafts = {
@@ -1060,7 +1080,8 @@
         const office = {};
         const XLSX_FORMATS = [['xlsx', 'Excel workbook (.xlsx)', 'Every sheet, formatting and formulas'], ['csv', 'CSV UTF-8 (.csv)', 'This sheet, comma-separated, as shown'],
             ['tsv', 'Tab-separated (.tsv)', 'This sheet, as shown'], ['utf16', 'Unicode text (.txt)', 'This sheet, tab-separated, UTF-16'],
-            ['json', 'JSON (.json)', 'This sheet, header row as keys'], ['html', 'Web page (.html)', 'This sheet as a table']];
+            ['json', 'JSON (.json)', 'This sheet, header row as keys'], ['html', 'Web page (.html)', 'This sheet as a table'],
+            ['chart', 'Open in Chart from Excel', 'The first sheet, edits included, as a chart'], ['wordtable', 'Open in Word table', 'A sheet, edits included, as a formatted Word table']];
         // What an opened file has that the editor does not keep or show, from the file's own parts list (a .xlsx or
         // .docx is a zip): told once, in the status line, when the file opens.
         const zipLib = jszip;
@@ -1090,6 +1111,7 @@
                 if (busy) return; busy = true; say('Writing the edited file…');
                 try {
                     const base = name.replace(/\.[^.]+$/, '');
+                    if (fmt === 'chart' || fmt === 'wordtable') { const out = await office[kind].save(); await openIn(fmt, new File([out], `${base}.xlsx`, { type: mime })); return; }
                     if (fmt !== kind) {
                         const x = office[kind].exportAs(fmt);
                         download(x.data, `${base} - ${x.sheet}.${x.ext}`.replace(/[\\/:*?"<>|]/g, '_'), x.mime);
@@ -1112,22 +1134,23 @@
                     say(`${fname} · ${mb(size)}${fromDraft ? ' · draft restored' : ''}${await losses(kind, bytes)}`);
                     barActions(root, p, { open: () => $(`${kind}FileInput`).click(), draft, download: dl, more: kind === 'xlsx' ? XLSX_FORMATS : null, tips: TIPS[kind] });
                     if (fromDraft) markSaved(root, p, fromDraft.at);
-                } catch (err) { office[kind] = null; say(err.message); console.error(err); }
+                } catch (err) { office[kind] = null; say(err.message); console.warn(err); backToCard(kind, err.message); }
             };
             $(`${kind}FileInput`).onchange = async (e) => {
                 const f = e.target.files[0]; e.target.value = '';
                 const at = pendingAt[kind]; pendingAt[kind] = null; // a cell or paragraph to show (Find in files)
                 if (!f) return;
-                if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open another file anyway?')) return;
+                if (!fileOk(f, CARDS[kind].accept)) { const m = notOurs(f, CARDS[kind].what); if (office[kind]) say(m); else backToCard(kind, m); return; }
+                if (office[kind]?.isDirty() && !await askBox('Changes not saved', 'This file has changes that are not downloaded or saved as a draft. Open another file anyway?', { ok: 'Open the file' })) return;
                 const k = `${kind}:${f.name}:${f.size}`; say(`Opening ${f.name} (${mb(f.size)})…`);
                 let bytes = await f.arrayBuffer(); let fromDraft = null;
                 const d = await drafts.get(k);
-                if (d && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) { bytes = d.bytes; fromDraft = d; }
+                if (d && await askBox('A draft is on this device', `A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device.`, { ok: 'Open the draft', cancel: 'Open the file without it' })) { bytes = d.bytes; fromDraft = d; }
                 await load(f.name, f.size, bytes, fromDraft, k, at);
             };
             // The start page's Continue: the draft itself, by its key.
             officeDraft[kind] = async (k, fname) => {
-                if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open the draft anyway?')) return;
+                if (office[kind]?.isDirty() && !await askBox('Changes not saved', 'This file has changes that are not downloaded or saved as a draft. Open the draft anyway?', { ok: 'Open the draft' })) return;
                 const d = await drafts.get(k);
                 if (!d) { say(`The draft of ${fname} is no longer on this device.`); return; }
                 say(`Opening the draft of ${fname}…`);
@@ -1148,14 +1171,14 @@
                 ({ openPdfEditor, MAX_BYTES, WARN_BYTES } = mk); ({ pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts } = tx);
                 siteFont = rt.siteFont; SITE_FONTS = new Set(Object.keys(rt.FACES).map(fontKey));
             }),
-            imageTool: () => import('./js/image-edit.js').then((m) => (img = m.openImage($('imageTool'), { download, drafts }))),
+            imageTool: () => import('./js/image-edit.js').then((m) => (img = m.openImage($('imageTool'), { download, drafts, openIn }))),
             xlsxTool: () => import('./js/xlsx-edit.js'),
             docxTool: () => import('./js/docx-edit.js'),
             mdTool: () => import('./js/md-edit.js').then((m) => (md = m.openMd($('mdTool'), { download, zip: zipLib }))),
             findTool: () => import('./js/find-files.js').then((m) => m.openFindFiles($('findTool'), { openAt })),
-            ocrTool: () => import('./js/ocr.js').then((m) => m.openOcr($('ocrTool'), { download, jszip: zipLib, openInMd: async (name, text) => { showById('mdTool'); const m2 = await startTool('mdTool'); m2?.open(name, text, `${name} from OCR`); } })),
+            ocrTool: () => import('./js/ocr.js').then((m) => m.openOcr($('ocrTool'), { download, jszip: zipLib, openIn, openInMd: async (name, text) => { showById('mdTool'); const m2 = await startTool('mdTool'); m2?.open(name, text, `${name} from OCR`); } })),
             compareTool: () => import('./js/compare.js').then((m) => m.openCompare($('compareTool'), { download })),
-            mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download })),
+            mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download, openIn })),
             renameTool: () => import('./js/batch-rename.js').then((m) => m.openBatchRename($('renameTool'), { download })),
         };
         const started = {};
@@ -1183,6 +1206,14 @@
             docx: ['docxTool', 'docxFileInput'], md: ['mdTool', 'mdFile'], markdown: ['mdTool', 'mdFile'], txt: ['mdTool', 'mdFile'],
             png: ['imageTool', 'imgFile'], jpg: ['imageTool', 'imgFile'], jpeg: ['imageTool', 'imgFile'], heic: ['imageTool', 'imgFile'], heif: ['imageTool', 'imgFile'] };
         const feed = (input, files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files; input.dispatchEvent(new Event('change')); };
+        // A result handed to another tool ("Open in Word editor"…): the tool is shown and the file goes to its own file
+        // input, so it opens exactly as if it had been picked there (drafts, checks and messages included).
+        const OPEN_IN = { pdf: ['pdfTool', 'pdfFileInput'], docx: ['docxTool', 'docxFileInput'], xlsx: ['xlsxTool', 'xlsxFileInput'], chart: ['svgTool', 'fileInput'], wordtable: ['wordTool', 'wordFileInput'] };
+        async function openIn(kind, file) {
+            const [tool, id] = OPEN_IN[kind]; showById(tool);
+            try { await startTool(tool); } catch { return false; } // startTool has said so
+            const input = $(id); if (!input) return false; feed(input, [file]); return true;
+        }
         const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files, and PNG and JPG pictures.</p>';
         async function openFiles(files) {
             if (files.length > 1) {
@@ -1210,7 +1241,7 @@
             if (kind === 'text') {
                 showById('mdTool'); let m; try { m = await startTool('mdTool'); } catch { return; }
                 const text = new TextDecoder('utf-8').decode(await file.arrayBuffer()).replace(/^\ufeff/, '');
-                if (m.open(file.name, text, `${file.name} · opened from Find in files`)) m.goTo?.(at.line);
+                if (await m.open(file.name, text, `${file.name} · opened from Find in files`)) m.goTo?.(at.line);
                 return;
             }
             if (e === 'pdf' && editor && fileName === file.name && editor.doc?.numPages && !editor.isDirty()) { showById('pdfTool'); editor.goTo(at.page, at.find); return; } // already open

@@ -5,7 +5,7 @@
 // Tasks and options are kept in this browser (localStorage) between visits.
 import { pairHex } from './hex-color.js';
 import { gradientDef, tint } from './gradient.js';
-import { ICON } from './view-tools.js';
+import { ICON, fileOk, notOurs, openCard } from './view-tools.js';
 import { CHART_FONTS, currentTheme, fontStack } from './themes.js';
 import { xlsx } from './libs.js';
 
@@ -306,7 +306,9 @@ export function openGantt(root, { download }) {
   const $ = (s) => root.querySelector(s);
   root.innerHTML = `
     <div class="sidebar gc-side">
-      <div class="control-group"><label for="gcFile">Import Excel (.xlsx, .xls, .csv)</label><input type="file" id="gcFile" accept=".xlsx,.xls,.csv">
+      <div class="control-group"><span class="gc-flabel" id="gcFileLbl">Excel or CSV file</span>
+        <div class="gc-file"><span class="gc-file-name" id="gcFileName" aria-describedby="gcFileLbl">No file yet</span><button type="button" class="gc-btn" id="gcOpen">Open a file…</button></div>
+        <input type="file" id="gcFile" accept=".xlsx,.xls,.csv" hidden>
         <p class="help-text">Columns: Task, Start, End. Optional: Group, Progress (%), Milestone (yes). Thai headings work too (งาน, เริ่ม, สิ้นสุด, กลุ่ม).</p></div>
       <div class="control-group"><label for="gcTitle">Chart title</label><input type="text" id="gcTitle" placeholder="e.g. Budget plan 2026…" maxlength="120" autocomplete="off"></div>
       <div class="control-group"><label for="gcFont">Chart font</label><select id="gcFont">${CHART_FONTS.map((f) => `<option>${f}</option>`).join('')}</select></div>
@@ -345,6 +347,16 @@ export function openGantt(root, { download }) {
       </div>
     </div>`;
   const status = (s) => { $('#gcStatus').textContent = s; };
+  const ACCEPT = ['.xlsx', '.xls', '.csv']; const WHAT = 'Excel or CSV files (.xlsx, .xls, .csv)'; let card = null;
+  // Replacing or clearing the tasks happens at once; the status line offers Undo (the tasks as they were).
+  function replaceTasks(tasks, text) {
+    const before = st.tasks; st.tasks = tasks; save(); rowsUi(); draw();
+    if (!before.length) { status(text); return; }
+    const s = $('#gcStatus'); s.textContent = `${text} `;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gc-undo'; b.textContent = 'Undo';
+    b.onclick = () => { st.tasks = before; save(); rowsUi(); draw(); status(`The ${before.length} task${before.length === 1 ? '' : 's'} are back`); };
+    s.append(b);
+  }
   const fitW = () => Math.floor(($('#gcPreview').clientWidth || 1100) - 2);
   // The options plus the colours of the site theme; colours picked here win over the theme's.
   const opts = () => { const t = currentTheme(); return { ...st.o, palette: t.chart, ink: t.ink, todayColor: st.o.todayColor || t.today }; };
@@ -355,9 +367,15 @@ export function openGantt(root, { download }) {
     const prev = $('#gcPreview');
     model = layout(st.tasks, opts(), fitW());
     $('#gcTodayC').value = opts().todayColor; syncToday();
+    prev.classList.toggle('gc-blank', !!model.empty);
     if (model.empty) {
-      prev.innerHTML = `<div class="gc-empty"><p><b>No tasks yet.</b> Type tasks with their start and end dates in the table below, or import an Excel sheet; the chart downloads as PNG or SVG.</p><button type="button" class="gc-btn gc-primary" data-example>Try an example</button></div>`;
-      prev.querySelector('[data-example]').onclick = () => $('#gcExample').click(); // the same as the example button in the Tasks bar
+      if (!prev.querySelector('.vt-open')) card = openCard(prev, { // drawn once while empty, so a message on it stays
+        icon: '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v16h18"/><path d="M7 8h6M10 12h7M8 16h5"/></svg>',
+        heading: 'h3', title: 'Make a Gantt chart',
+        text: 'Open an Excel sheet with the columns Task, Start and End, or type tasks in the table below. The chart downloads as PNG or SVG.',
+        accept: ACCEPT, what: WHAT, buttonId: 'gcCardOpen', more: [{ id: 'gcCardExample', label: 'Try an example', run: () => $('#gcExample').click() }],
+        limit: '.xlsx, .xls or .csv · the file stays on this device', zone: root, onFiles: (fs) => openFile(fs[0]),
+      });
     } else prev.innerHTML = toSvg(model, { bg: '#ffffff' }); // the preview stays white; transparency applies to the PNG
     $('#gcPng').disabled = $('#gcSvg').disabled = !!model.empty;
     if (chartOnly) return;
@@ -456,8 +474,8 @@ export function openGantt(root, { download }) {
     }[by];
     st.tasks.sort(cmp); save(); rowsUi(); draw(); status(`Sorted by ${{ start: 'start date', end: 'end date', group: 'group', name: 'task name' }[by]}`);
   };
-  $('#gcExample').onclick = () => { if (st.tasks.length && !confirm('Replace the tasks with the example?')) return; st.tasks = example(); save(); rowsUi(); draw(); };
-  $('#gcClear').onclick = () => { if (!st.tasks.length || !confirm('Remove all tasks?')) return; st.tasks = []; save(); rowsUi(); draw(); };
+  $('#gcExample').onclick = () => replaceTasks(example(), st.tasks.length ? `The ${st.tasks.length} tasks were replaced by the example.` : 'Example tasks: edit them in the table.');
+  $('#gcClear').onclick = () => { if (st.tasks.length) replaceTasks([], `${st.tasks.length} task${st.tasks.length === 1 ? '' : 's'} removed.`); };
 
   // Options.
   const bind = (id, k, kind = 'value') => {
@@ -471,17 +489,21 @@ export function openGantt(root, { download }) {
   $('#gcFont').addEventListener('change', async (e) => { st.o.font = e.target.value; save(); await loadFont(st.o.font); draw(); }); bind('#gcScale', 'scale'); bind('#gcLocale', 'locale');
   bind('#gcToday', 'today', 'checked'); bind('#gcProgress', 'progress', 'checked'); bind('#gcDates', 'dates', 'checked'); bind('#gcGrad', 'gradient', 'checked'); bind('#gcTransp', 'transparent', 'checked');
 
-  $('#gcFile').onchange = async (e) => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#gcFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
+  $('#gcOpen').onclick = () => $('#gcFile').click();
+  async function openFile(f) {
+    const say = (m) => { status(m); if (card?.el.isConnected) card.say(m); };
+    if (!fileOk(f, ACCEPT)) { say(notOurs(f, WHAT)); return; }
     try {
       const wb = (await xlsx()).read(await f.arrayBuffer(), { cellDates: true });
       let tasks = [];
       for (const n of wb.SheetNames) { try { tasks = tasksFromSheet(wb.Sheets[n]); } catch (err) { if (n === wb.SheetNames.at(-1)) throw err; } if (tasks.length) break; }
-      if (!tasks.length) throw new Error('No task rows with a start date were found in this file.');
-      if (st.tasks.length && !confirm(`Replace the ${st.tasks.length} tasks in the table with ${tasks.length} from ${f.name}?`)) return;
-      st.tasks = tasks; save(); rowsUi(); draw(); status(`Imported ${tasks.length} tasks from ${f.name}`);
-    } catch (err) { status(err.message); }
-  };
+      if (!tasks.length) throw new Error(`No tasks were found in ${f.name}: a sheet needs the columns Task, Start and End, with a start date on each row.`);
+      const was = st.tasks.length;
+      replaceTasks(tasks, `${tasks.length} task${tasks.length === 1 ? '' : 's'} opened from ${f.name}${was ? `, in place of the ${was} in the table.` : '.'}`);
+      $('#gcFileName').textContent = f.name; $('#gcOpen').textContent = 'Open another file…';
+    } catch (err) { console.warn(err); say(err.message); }
+  }
   const fileName = () => (st.o.title.trim() || 'gantt-chart').replace(/[\\/:*?"<>|]+/g, '-');
   $('#gcSvg').onclick = async () => {
     // LINE Seed Sans TH travels inside the SVG; other fonts are named, so the app opening it needs them installed.

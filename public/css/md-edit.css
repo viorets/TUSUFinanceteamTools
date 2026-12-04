@@ -162,3 +162,5 @@
 .md-fl-again { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 10px; text-align: left; }
 .md-fl-again span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-fl-f > svg { flex: none; color: var(--ink-2); }
+/* audit 013 #8: a bigger box to tap in the preview on touch screens */
+@media (pointer: coarse) { .md-prev .md-doc li > input[type="checkbox"] { width: 24px; height: 24px; margin: 0 8px 0 -2px; vertical-align: -5px; } }

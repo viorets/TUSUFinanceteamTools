@@ -7,7 +7,7 @@
 // Keyboard: arrows move between pages, Space chooses, R turns, Delete removes, Ctrl/⌘ + arrows move the chosen
 // pages, Ctrl/⌘ + A chooses all, Ctrl/⌘ + Z undoes. Pages can also be dragged. The bars stay in view while scrolling.
 import { loadLibs } from './pdf-markup.js';
-import { noticeBox, BI, openCard } from './view-tools.js';
+import { noticeBox, BI, openCard, progress } from './view-tools.js';
 import { jszip } from './libs.js';
 import { parseRange, splitPlan, pagesLabel, NUM_FORMATS, NUM_PLACES, NUM_FONTS, addPageNumbers, SHRINK, isScan, pageJpeg, placeJpeg } from './pdf-pages.js';
 export { BI }; // the icons now live in view-tools.js
@@ -21,7 +21,7 @@ const size = (n) => (n < 102400 ? `${Math.max(1, Math.round(n / 1024))} KB` : `$
 const isLocked = (bytes) => /\/Encrypt\b/.test(new TextDecoder('latin1').decode(bytes));
 
 
-export function openPdfMerge(root, { download }) {
+export function openPdfMerge(root, { download, openIn = null }) {
   // files: { id, name, bytes, doc, n, range, locked }; tiles: { key, fid, i, rot, ar } (ar: page width / height)
   const st = { files: [], tiles: [], nextId: 1, nextKey: 1, sel: new Set(), anchor: null, focus: 0, undo: [] };
   const $ = (s) => root.querySelector(s);
@@ -57,6 +57,7 @@ export function openPdfMerge(root, { download }) {
           <label for="mgShrinkQ">Quality</label><select id="mgShrinkQ">${Object.entries(SHRINK).map(([k, v]) => `<option value="${k}"${k === 'small' ? ' selected' : ''}>${v.label}</option>`).join('')}</select>
           <p class="mg-warn" id="mgShrinkWarn" role="note">These pages become pictures. Text on them can no longer be selected, searched or copied, so use this for scans.</p>
         </div></div>
+      <div class="mg-prog" id="mgProg" hidden></div>
       <p class="gc-status bt-status" id="mgStatus" role="status"></p>
     </div>
     <div class="main-content bt-main">
@@ -66,7 +67,8 @@ export function openPdfMerge(root, { download }) {
         <button type="button" class="bt-ic" id="mgUndo" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled>${BI.undo}</button>
         <button type="button" class="gc-btn gc-quiet" id="mgClear" disabled>Clear</button>
         <button type="button" class="gc-btn" id="mgPrint" disabled>Print</button>
-        <button type="button" class="gc-btn gc-primary" id="mgSave" disabled>Save as PDF</button></div>
+        ${openIn ? '<button type="button" class="gc-btn" id="mgEdit" disabled title="Every page, in this order, as one PDF in the PDF editor">Open in PDF editor</button>' : ''}
+        <button type="button" class="gc-btn gc-primary" id="mgSave" disabled>Download PDF</button></div>
       <div class="mg-selbar" id="mgSelbar" role="toolbar" aria-label="Chosen pages" hidden>
         <span class="mg-selcount" id="mgSelcount"></span>
         <button type="button" class="bt-tool" data-act="left" title="Move earlier (Ctrl+←)">${BI.left}<span>Earlier</span></button>
@@ -74,7 +76,7 @@ export function openPdfMerge(root, { download }) {
         <span class="mg-to"><label for="mgTo">Move to page</label><input type="number" id="mgTo" min="1" inputmode="numeric"><button type="button" class="bt-tool" data-act="to">Move</button></span>
         <button type="button" class="bt-tool" data-act="turn" title="Turn a quarter (R)">${BI.turn}<span>Turn</span></button>
         <button type="button" class="bt-tool bt-danger" data-act="del" title="Remove (Delete)">${BI.remove}<span>Remove</span></button>
-        <button type="button" class="bt-tool" data-act="save" title="Save the chosen pages as a PDF">${BI.save}<span>Save these</span></button>
+        <button type="button" class="bt-tool" data-act="save" title="Download the chosen pages as one PDF">${BI.save}<span>Download these</span></button>
         <button type="button" class="bt-tool" data-act="none" title="Choose none (Esc)">${BI.close}<span>Done</span></button>
       </div></div>
       <div class="mg-grid" id="mgGrid" role="listbox" aria-multiselectable="true" aria-label="Pages of the merged PDF, in order" tabindex="-1"></div>
@@ -194,7 +196,7 @@ export function openPdfMerge(root, { download }) {
     st.focus = Math.min(st.focus, Math.max(0, many - 1));
     $('#mgCount').textContent = many ? `(${many})` : '';
     const jump = $('#mgJump'); jump.hidden = !st.files.length; jump.textContent = `${st.files.length} file${st.files.length === 1 ? '' : 's'} · page ranges`;
-    ['#mgSave', '#mgPrint', '#mgClear'].forEach((s) => { $(s).disabled = !many; });
+    ['#mgSave', '#mgPrint', '#mgClear', '#mgEdit'].forEach((s) => { if ($(s)) $(s).disabled = !many; });
     $('#mgUndo').disabled = !st.undo.length;
     $('#mgEmpty').hidden = !!many; grid.hidden = !many;
     grid.replaceChildren(...st.tiles.map((t, k) => {
@@ -286,7 +288,7 @@ export function openPdfMerge(root, { download }) {
     show('#mgRangesBox', sp === 'ranges'); show('#mgEveryBox', sp === 'every'); show('#mgSplitHelp', sp !== 'one');
     show('#mgNumBox', $('#mgNum').checked); show('#mgShrinkBox', $('#mgShrink').checked);
     $('#mgShrinkWarn').classList.toggle('mg-warn-all', $('#mgShrinkWhich').value === 'all');
-    $('#mgSave').textContent = sp === 'one' ? 'Save as PDF' : 'Save files';
+    $('#mgSave').textContent = sp === 'one' ? 'Download PDF' : 'Download PDFs';
     if (sp !== 'ranges') clearErr('#mgSplitErr', '#mgRanges');
   }
   ['#mgSplit', '#mgNum', '#mgShrink', '#mgShrinkWhich'].forEach((s) => $(s).addEventListener('change', syncOpts));
@@ -329,6 +331,11 @@ export function openPdfMerge(root, { download }) {
   // ---------- writing the PDF ----------
   // tiles -> { bytes, redrawn, notes }: the pages copied with pdf-lib (or re-drawn smaller), then numbered.
   const scans = new Map(); // `${fid}:${i}` -> is that page a scan
+  // job: the progress bar of the save or print under way (Cancel stops between pages).
+  let job = null;
+  const STOPPED = 'Stopped. Nothing was saved.';
+  const startJob = (label) => { job = progress($('#mgProg'), { label, onCancel: () => status(STOPPED) }); return job; };
+  const endJob = () => { job?.done(); job = null; };
   async function build(tiles, o, say = status) {
     const [pdfjs, PDFLib] = await loadLibs();
     const out = await PDFLib.PDFDocument.create(); const src = new Map(); let redrawn = 0; let kept = 0;
@@ -338,12 +345,14 @@ export function openPdfMerge(root, { download }) {
       catch { throw new Error(`${f.name} could not be read.`); }
     }
     for (const [k, t] of tiles.entries()) {
-      if (k % 20 === 0) say(`Writing page ${k + 1} of ${tiles.length}…`);
+      if (job?.signal.aborted) throw Object.assign(new Error(STOPPED), { name: 'AbortError' });
+      job?.set(k, tiles.length);
+      if (k % 20 === 0) { say(`Writing page ${k + 1} of ${tiles.length}…`); job?.set(k, tiles.length, `Writing page ${k + 1} of ${tiles.length}…`); }
       if (o.shrink) {
         const page = await fileOf(t.fid).doc.getPage(t.i + 1); const key = `${t.fid}:${t.i}`;
         if (o.shrink.which === 'scan' && !scans.has(key)) scans.set(key, await isScan(page, pdfjs.OPS));
         if (o.shrink.which === 'all' || scans.get(key)) {
-          say(`Re-drawing page ${k + 1} of ${tiles.length}…`);
+          say(`Re-drawing page ${k + 1} of ${tiles.length}…`); job?.set(k, tiles.length, `Re-drawing page ${k + 1} of ${tiles.length}…`);
           // a page that is already a small scan can come out larger: weigh both and keep the smaller
           const jpg = await pageJpeg(page, o.shrink);
           const one = await PDFLib.PDFDocument.create(); const [cp] = await one.copyPages(src.get(t.fid), [t.i]); one.addPage(cp);
@@ -376,11 +385,12 @@ export function openPdfMerge(root, { download }) {
       try { handle = await window.showSaveFilePicker({ suggestedName: name, types }); }
       catch (err) { if (err.name === 'AbortError') return; handle = null; }
     }
+    startJob('Saving');
     try {
-      const { bytes, what, was = 0 } = await make(); const sz = `${was ? `${size(was)} → ` : ''}${size(bytes.length)}`;
+      const { bytes, what, was = 0 } = await make(); if (job?.signal.aborted) return; const sz = `${was ? `${size(was)} → ` : ''}${size(bytes.length)}`;
       if (handle) { const w = await handle.createWritable(); await w.write(bytes); await w.close(); status(`Saved ${handle.name} (${what}, ${sz})`); }
       else { download(bytes, name, zip ? 'application/zip' : 'application/pdf'); status(`${name} downloaded (${what}, ${sz})`); }
-    } catch (err) { status(err.message); }
+    } catch (err) { if (err.name !== 'AbortError') status(err.message); } finally { endJob(); }
   }
   // What else to say after saving: pages re-drawn, numbers' font notes.
   const extra = (o, rs) => {
@@ -403,7 +413,7 @@ export function openPdfMerge(root, { download }) {
       return { bytes: await z.generateAsync({ type: 'uint8array' }), what: `${rs.length} PDFs${extra(o, rs)}` };
     });
   };
-  // Save these: the chosen pages, in their order, as one PDF (with the numbers and smaller scans if those are on).
+  // Download these: the chosen pages, in their order, as one PDF (with the numbers and smaller scans if those are on).
   async function saveChosen(chosen) {
     const o = opts(); if (!o) return;
     const idx = chosen.map((t) => st.tiles.indexOf(t)).sort((a, b) => a - b); const tiles = idx.map((i) => st.tiles[i]);
@@ -411,16 +421,21 @@ export function openPdfMerge(root, { download }) {
       const r = await build(tiles, o); return { bytes: r.bytes, what: `${tiles.length} page${tiles.length === 1 ? '' : 's'}${extra(o, [r])}` };
     });
   }
+  $('#mgEdit')?.addEventListener('click', async () => {
+    const o = opts(); if (!o) return; startJob('Making the PDF');
+    try { const { bytes } = await build(st.tiles, o); if (job?.signal.aborted) return; await openIn('pdf', new File([bytes], outName(), { type: 'application/pdf' })); }
+    catch (err) { if (err.name !== 'AbortError') status(err.message); } finally { endJob(); }
+  });
   $('#mgPrint').onclick = async () => {
     // The tab opens on the tap (Safari blocks one opened later); the PDF loads in it, where Print is a tap away.
     const o = opts(); if (!o) return;
-    const w = window.open('', '_blank');
+    const w = window.open('', '_blank'); startJob('Making the PDF to print');
     try {
       const { bytes } = await build(st.tiles, o); const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
       if (w) { w.location.href = url; status('The PDF is open in a new tab: print it from there.'); }
       else { download(bytes, outName(), 'application/pdf'); status('Pop-ups are blocked: the PDF was downloaded instead; print it from there.'); }
       setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
-    } catch (err) { w?.close(); status(err.message); }
+    } catch (err) { w?.close(); if (err.name !== 'AbortError') status(err.message); } finally { endJob(); }
   };
   draw();
   return { addFiles };

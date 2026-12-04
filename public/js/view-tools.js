@@ -252,6 +252,11 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || '');
  * label, run }], limit, help, zone, heading: 'h2', onFiles(files), onSkip(text) }. onSkip also gets the message about
  * files left out (for a tool whose card hides once files are in). Returns { el, say(text) }.
  */
+/** Whether file f is one of accept (['.pdf', 'application/pdf', …]; empty: any file). By extension, or by type. */
+export const fileOk = (f, accept = []) => !accept.length || accept.some((a) => (a.startsWith('.') ? f.name.toLowerCase().endsWith(a) : f.type === a));
+/** The one message for a file a tool does not open; what: 'PDF files', 'Excel or CSV files'… */
+export const notOurs = (f, what, multiple = false) => `${f.name} is not one of the ${what} this tool opens. Choose ${multiple ? 'files' : 'a file'} of that type, or open it in another tool from Start.`;
+
 export function openCard(host, opts) {
   const { icon = '', title, text, accept = [], what = 'files', multiple = false, button = 'Open a file', buttonId = '', more = [], limit = '', help = '', zone = null, heading = 'h2', onFiles, onSkip = () => {} } = opts;
   const el = document.createElement('div'); el.className = 'ed-empty vt-open';
@@ -267,11 +272,11 @@ export function openCard(host, opts) {
   const say = (t) => { msg.textContent = t; msg.hidden = !t; if (t) onSkip(t); };
   const input = document.createElement('input'); input.type = 'file'; input.multiple = multiple; input.hidden = true; if (accept.length) input.accept = accept.join(',');
   el.append(input);
-  const ok = (f) => !accept.length || accept.some((a) => (a.startsWith('.') ? f.name.toLowerCase().endsWith(a) : f.type === a));
+  const ok = (f) => fileOk(f, accept);
   const take = (list) => {
     const files = [...list]; if (!files.length) return;
     const good = files.filter(ok); const bad = files.filter((f) => !ok(f));
-    if (!good.length) { say(`${bad[0].name} is not one of the ${what} this tool opens. Choose ${multiple ? 'files' : 'a file'} of that type, or open it in another tool from Start.`); return; }
+    if (!good.length) { say(notOurs(bad[0], what, multiple)); return; }
     say(bad.length ? `${bad.length} file${bad.length > 1 ? 's were' : ' was'} left out: this tool opens ${what}.` : '');
     onFiles(multiple ? good : [good[0]]);
   };
@@ -373,6 +378,25 @@ export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found
 // Alert window (from TUSUFinanceFeedback public/js/ui.js dialog): a title, a message, buttons; the page behind is
 // dimmed. Resolves the value of the button pressed (Esc or a click outside gives `none`). html is already escaped.
 // buttons: [{ v, label, primary }]; the last one gets the focus.
+/** confirm() in the site's look: resolves true (ok) or false (cancel, Escape, a click outside). text is plain text. */
+export const askBox = (title, text, { ok = 'OK', cancel = 'Cancel', tone = '' } = {}) =>
+  noticeBox(title, `<p>${String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</p>`, [{ v: false, label: cancel }, { v: true, label: ok, primary: true }], { none: false, tone });
+
+/** prompt() in the site's look: one text field; resolves its text (trimmed), or null on Cancel or Escape. Enter = ok. */
+export function inputBox(title, label, value = '', { ok = 'OK', type = 'text', placeholder = '' } = {}) {
+  const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const id = `vt-in-${Date.now()}`; let text = value;
+  const p = noticeBox(title, `<label class="vt-modal-field" for="${id}">${e(label)}<input id="${id}" type="${type}" value="${e(value)}" placeholder="${e(placeholder)}" autocomplete="off" spellcheck="false"></label>`,
+    [{ v: false, label: 'Cancel' }, { v: true, label: ok, primary: true }], { none: false });
+  const box = document.getElementById(id);
+  if (box) {
+    box.oninput = () => { text = box.value; };
+    box.onkeydown = (k) => { if (k.key === 'Enter') { k.preventDefault(); box.closest('.vt-modal').querySelector('.vt-modal-btn.primary').click(); } };
+    box.focus(); box.select();
+  }
+  return p.then((go) => (go ? text.trim() : null));
+}
+
 export function noticeBox(title, html, buttons = [{ v: true, label: 'OK', primary: true }], { none = null, tone = '' } = {}) {
   return new Promise((resolve) => {
     const back = document.createElement('div'); back.className = 'vt-modal-back';

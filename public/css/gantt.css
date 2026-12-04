@@ -78,3 +78,13 @@
 .gc-cal:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gc-cal:disabled { opacity: .35; cursor: default; }
 .gc-table input.gc-dpick { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+/* the file row (audit 013 #1) and Undo in the status line (#10) */
+.gc-flabel { font-size: 13px; color: var(--ink-2); }
+.gc-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.gc-file-name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--ink-2); }
+.gc-file .gc-btn { min-height: 44px; margin: 0; }
+.gc-undo { min-height: 36px; padding: 0 12px; margin-left: 4px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--primary-text); font: inherit; font-weight: 600; cursor: pointer; }
+.gc-undo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gc-preview.gc-blank { background: transparent; border-style: dashed; } /* no chart yet: the start card on the page surface (white paper only under a chart) */
+.gc-blank .vt-open { margin: 32px auto; }
+@media (pointer: coarse) { .gc-checks label, .gc-transp { min-height: 44px; } .gc-undo { min-height: 44px; } }

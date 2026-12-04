@@ -401,7 +401,7 @@ export async function openDocxEditor(root, bytes) {
     ] },
     { tab: 'Find & export', groups: [
       { label: 'Find', items: [{ btn: 'de-find', icon: RI.find, title: 'Find and replace (Ctrl+F / Ctrl+H)', text: 'Find & replace' }] },
-      { label: 'Export', items: [{ btn: 'de-x-pdf', icon: RI.pdf, title: 'Export PDF (print to PDF)' }, { btn: 'de-x-txt', icon: RI.txt, title: 'Export plain text (.txt)' }, { btn: 'de-x-md', icon: RI.md, title: 'Export Markdown (.md)' }, { btn: 'de-x-html', icon: RI.html, title: 'Export web page (.html)' }, { btn: 'de-x-xlsx', icon: RI.xlsx, title: 'Export the tables to Excel (.xlsx), one sheet each' }] },
+      { label: 'Download as', items: [{ btn: 'de-x-pdf', icon: RI.pdf, title: 'Download as PDF (print to PDF)' }, { btn: 'de-x-txt', icon: RI.txt, title: 'Download as plain text (.txt)' }, { btn: 'de-x-md', icon: RI.md, title: 'Download as Markdown (.md)' }, { btn: 'de-x-html', icon: RI.html, title: 'Download as a web page (.html)' }, { btn: 'de-x-xlsx', icon: RI.xlsx, title: 'Download the tables as Excel (.xlsx), one sheet each' }] },
     ] },
   ];
   root.innerHTML = `<div class="oe de"><div class="oe-bar de-bar"><div class="de-top"></div>

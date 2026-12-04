@@ -1,7 +1,7 @@
 // Compare two versions: Excel with Excel (cell by cell, rows by order or by a key column), or text with text (PDF,
 // Word, Markdown and plain text in any mix: paragraph by paragraph, then word by word, side by side). The logic is
 // js/compare-core.js; jsdiff and SheetJS load the first time they are needed. Nothing is uploaded.
-import { progress, BI } from './view-tools.js';
+import { fileOk, notOurs, progress, BI } from './view-tools.js';
 import { jsdiff, xlsx } from './libs.js';
 import { diffParagraphs, compareRows, cellName, clauses } from './compare-core.js';
 import { formatNumber } from './numbers.js';
@@ -42,7 +42,7 @@ async function paragraphs(file, { say, stop, scans = false }) {
 
 export function openCompare(root, { download = () => {} } = {}) {
   const slot = (k, label) => `<div class="cp-slot" data-slot="${k}"><span class="bt-label">${label}</span><p class="cp-name" id="cp-${k}-name">No file yet</p>
-    <div class="bt-actions"><button type="button" class="gc-btn" id="cp-${k}-pick">Choose a file</button></div><input type="file" id="cp-${k}-file" accept=".pdf,.docx,.md,.markdown,.txt,.xlsx,.xlsm,.xls,.csv" hidden></div>`;
+    <div class="bt-actions"><button type="button" class="gc-btn" id="cp-${k}-pick">Open a file</button></div><input type="file" id="cp-${k}-file" accept=".pdf,.docx,.md,.markdown,.txt,.xlsx,.xlsm,.xls,.csv" hidden></div>`;
   root.innerHTML = `
     <div class="sidebar bt-side cp-side">
       ${slot('a', 'Before (the older version)')}
@@ -72,16 +72,18 @@ export function openCompare(root, { download = () => {} } = {}) {
   const st = { a: null, b: null, result: null, run: 0 };
 
   // ---------- files in ----------
+  const ACCEPT = ['.pdf', '.docx', '.md', '.markdown', '.txt', '.xlsx', '.xlsm', '.xls', '.csv']; const WHAT = 'PDF, Word (.docx), Markdown, text or Excel files';
   const set = (k, f) => { st[k] = f; $(`#cp-${k}-name`).textContent = f ? f.name : 'No file yet'; $(`#cp-${k}-name`).classList.toggle('cp-has', !!f); };
   ['a', 'b'].forEach((k) => {
     $(`#cp-${k}-pick`).onclick = () => $(`#cp-${k}-file`).click();
-    $(`#cp-${k}-file`).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { set(k, f); go(); } };
+    $(`#cp-${k}-file`).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (!fileOk(f, ACCEPT)) { status(notOurs(f, WHAT)); return; } set(k, f); go(); };
   });
   $('#cp-swap').onclick = () => { const a = st.a; set('a', st.b); set('b', a); go(); };
   root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); root.classList.add('ed-drop'); } });
   root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove('ed-drop'); });
   root.addEventListener('drop', (e) => {
-    root.classList.remove('ed-drop'); const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault();
+    root.classList.remove('ed-drop'); const all = [...(e.dataTransfer?.files || [])]; if (!all.length) return; e.preventDefault();
+    const fs = all.filter((f) => fileOk(f, ACCEPT)); if (!fs.length) { status(notOurs(all[0], WHAT, all.length > 1)); return; }
     const onSlot = e.target.closest?.('[data-slot]')?.dataset.slot;
     if (fs.length >= 2) { const [x, y] = fs.slice(0, 2).sort((p, q) => p.lastModified - q.lastModified); set('a', x); set('b', y); } // the older is Before
     else if (onSlot) set(onSlot, fs[0]); else set(st.a ? 'b' : 'a', fs[0]);

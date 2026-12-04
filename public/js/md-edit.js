@@ -6,7 +6,7 @@
 // Markdown is turned into HTML by marked (GitHub-flavoured: tables, task lists, strikethrough) and cleaned by
 // DOMPurify before it is shown. Drafts are kept in this browser (localStorage), by file name.
 import { fileTab, markSaved, ribbon, RI, setPressed } from './ribbon.js';
-import { actionMenu, clampZoom, fullScreen, helpPop, noticeBox, pinchZoom, viewBar } from './view-tools.js';
+import { actionMenu, askBox, clampZoom, fileOk, fullScreen, helpPop, inputBox, noticeBox, notOurs, pinchZoom, viewBar } from './view-tools.js';
 import { ARROWS } from './rich-text.js';
 import { blocksToDocx } from './pdf-text.js';
 // Phase 6: files in place (Chrome, Edge), the to-do view, prompt helpers and the outline, in a side panel.
@@ -348,7 +348,16 @@ export function openMd(root, { download, zip }) {
     doc.focus();
     const sel = getSelection(); const text = sel.toString();
     if (k === 'code') document.execCommand('insertHTML', false, `<code>${esc(text || 'code')}</code>`);
-    else if (k === 'link') { const url = prompt('Link address (https://…)', 'https://'); if (!url || url === 'https://') return; if (text) document.execCommand('createLink', false, url.trim()); else document.execCommand('insertHTML', false, `<a href="${esc(url.trim())}">${esc(url.trim())}</a>`); }
+    else if (k === 'link') { // the box takes the focus: the selection is kept and put back before the link goes in
+      const r = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      inputBox('Add a link', 'Link address', 'https://', { ok: 'Add link', type: 'url' }).then((url) => {
+        doc.focus(); if (r) { const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); }
+        if (!url || url === 'https://') return;
+        if (text) document.execCommand('createLink', false, url); else document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>`);
+        later();
+      });
+      return;
+    }
     else document.execCommand(k, false, v);
     later();
   }
@@ -469,9 +478,10 @@ export function openMd(root, { download, zip }) {
   $('#md-task').onclick = () => toggle(/^(\s*)[-*+] \[[ xX]\] /, () => '- [ ] ');
   $('#md-q').onclick = () => (onPage() ? pageCmd('formatBlock', 'blockquote') : toggle(/^(\s*)> ?/, () => '> '));
   $('#md-in').onclick = () => indent(1); $('#md-out').onclick = () => indent(-1);
-  function link(image) {
-    const url = prompt(image ? 'Image web address (https://…)' : 'Link address (https://…)', 'https://'); if (!url || url === 'https://') { ta.focus(); return; }
-    const { selectionStart: s, selectionEnd: e } = ta; const t = ta.value.slice(s, e) || (image ? 'image' : 'link text');
+  async function link(image) {
+    const { selectionStart: s, selectionEnd: e } = ta; // kept: the box takes the focus
+    const url = await inputBox(image ? 'Add a picture' : 'Add a link', image ? 'Picture web address' : 'Link address', 'https://', { ok: image ? 'Add picture' : 'Add link', type: 'url' });
+    ta.focus(); ta.setSelectionRange(s, e); if (!url || url === 'https://') return; const t = ta.value.slice(s, e) || (image ? 'image' : 'link text');
     insert(`${image ? '!' : ''}[${t}](${url.trim().replace(/\s/g, '%20')})`); ta.setSelectionRange(s + (image ? 2 : 1), s + (image ? 2 : 1) + t.length);
   }
   $('#md-link').onclick = () => (onPage() ? pageCmd('link') : link(false)); $('#md-img').onclick = () => link(true);
@@ -568,7 +578,7 @@ export function openMd(root, { download, zip }) {
   $('#md-undo').onclick = () => { ta.focus(); document.execCommand('undo'); changed(); };
   $('#md-redo').onclick = () => { ta.focus(); document.execCommand('redo'); changed(); };
   const del = $('#md-del'); del.title = 'Clear the text'; del.setAttribute('aria-label', 'Clear the text');
-  del.onclick = () => { if (!ta.value || !confirm('Clear all the text? (Undo brings it back.)')) return; ta.select(); insert(''); };
+  del.onclick = async () => { if (!ta.value || !await askBox('Clear the text?', 'All the text goes. Undo brings it back.', { ok: 'Clear' })) return; ta.focus(); ta.select(); insert(''); };
 
   // ---------- status ----------
   const seg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th', { granularity: 'word' }) : null; // Thai has no spaces between words
@@ -596,14 +606,15 @@ export function openMd(root, { download, zip }) {
   }
   $('#mdFile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    if (dirty && !confirm('You have unsaved changes. Open another file anyway?')) return;
+    if (!fileOk(f, ['.md', '.markdown', '.txt', 'text/markdown', 'text/plain'])) { say(notOurs(f, 'Markdown or text files (.md, .txt)')); return; }
+    if (dirty && !await askBox('Changes not saved', 'This document has changes that are not saved. Open another file anyway?', { ok: 'Open the file' })) return;
     if (f.size > 5 * 1048576) { say('This file is over 5 MB: too large for the Markdown editor.'); return; }
     const text = (await f.text()).replace(/^﻿/, '').replace(/\r\n?/g, '\n'); const d = drafts[f.name];
-    if (d && d.text !== text && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) load(f.name, d.text, `${f.name} · draft restored`);
+    if (d && d.text !== text && await askBox('A draft is on this device', `A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device.`, { ok: 'Open the draft', cancel: 'Open the file without it' })) load(f.name, d.text, `${f.name} · draft restored`);
     else load(f.name, text, `${f.name} opened`);
   };
   $('#md-f-open').onclick = () => (canInPlace ? pickFile().then((h) => h && openHandle(h, '', true)).catch((e) => say(e.message)) : $('#mdFile').click());
-  $('#md-f-new').onclick = () => { if (!newTab() && dirty && !confirm('You have unsaved changes. Start a new document anyway?')) return; load('Untitled.md', '', 'New document'); ta.focus(); };
+  $('#md-f-new').onclick = async () => { if (!newTab() && dirty && !await askBox('Changes not saved', 'This document has changes that are not saved. Start a new document anyway?', { ok: 'Start a new one' })) return; load('Untitled.md', '', 'New document'); ta.focus(); };
   // A tab that holds a file (Chrome and Edge) is kept: new text goes into a tab of its own. True when one was added.
   function newTab() { if (!active.handle) return false; stash(); active = { id: Math.random().toString(36).slice(2, 10) }; docs.push(active); return true; }
   function saveDraft() {
@@ -629,11 +640,12 @@ export function openMd(root, { download, zip }) {
     const bar = $('#mdTabs'); bar.hidden = docs.length < 2; if (bar.hidden) { bar.innerHTML = ''; return; }
     bar.innerHTML = docs.map((d, i) => `<span class="md-tab${d === active ? ' on' : ''}"><button type="button" role="tab" data-tab="${i}" aria-selected="${d === active}" title="${esc(d.path || (d === active ? name : d.name))}">${esc(d === active ? name : d.name)}${isDirtyDoc(d) ? '<span class="md-dot" aria-label="not saved" role="img"></span>' : ''}</button><button type="button" class="md-tab-x" data-close="${i}" aria-label="Close ${esc(d === active ? name : d.name)}" title="Close">×</button></span>`).join('');
   }
-  $('#mdTabs').addEventListener('click', (e) => {
+  $('#mdTabs').addEventListener('click', async (e) => {
     const c = e.target.closest('[data-close]'); const t = e.target.closest('[data-tab]');
     if (t) { switchTo(docs[+t.dataset.tab]); ta.focus({ preventScroll: true }); return; }
     if (!c) return; const d = docs[+c.dataset.close];
-    if (isDirtyDoc(d) && !confirm(`${d === active ? name : d.name} has changes that are not saved. Close it anyway?`)) return;
+    if (isDirtyDoc(d) && !await askBox('Changes not saved', `${d === active ? name : d.name} has changes that are not saved. Close it anyway?`, { ok: 'Close it' })) return;
+    if (!docs.includes(d)) return;
     const i = docs.indexOf(d); if (d === active) switchTo(docs[i + 1] || docs[i - 1]); docs.splice(i, 1); drawTabs();
   });
   $('#mdTabs').addEventListener('keydown', (e) => { // left and right between tabs
@@ -798,7 +810,7 @@ export function openMd(root, { download, zip }) {
   try { const k = localStorage.getItem('md-side'); if (k && !matchMedia('(max-width: 900px)').matches) openSide(k); } catch { /* closed */ }
   return {
     isDirty: () => dirty || docs.some((d) => d !== active && d.text !== d.saved),
-    open(n, text, note) { if (!newTab() && dirty && !confirm('You have unsaved changes in the Markdown editor. Replace them?')) return false; load(n, text, note); drawTabs(); return true; },
+    async open(n, text, note) { if (!newTab() && dirty && !await askBox('Changes not saved', 'The Markdown editor has changes that are not saved. Replace them?', { ok: 'Replace them' })) return false; load(n, text, note); drawTabs(); return true; },
     // Find in files: select a line (1-based) in the text and scroll it into view.
     goTo(line) {
       const lines = ta.value.split('\n'); const n = Math.max(1, Math.min(lines.length, line));

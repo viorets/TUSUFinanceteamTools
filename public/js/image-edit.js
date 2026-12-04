@@ -4,7 +4,7 @@
 // No OCR and no Edit text here (owner's choice); the OCR tool reads pictures.
 import { openPdfEditor } from './pdf-markup.js';
 import { imageDoc } from './image-page.js';
-import { actionMenu, helpPop, noticeBox, openCard, toast } from './view-tools.js';
+import { actionMenu, askBox, helpPop, noticeBox, openCard, toast } from './view-tools.js';
 
 const MAX_BYTES = 50 * 1048576;
 // HEIC (iPhone photos): Safari can read it, Chrome cannot; a picture that does not open says how to get a JPG.
@@ -28,7 +28,7 @@ const TIPS = `<ul>
   <li>To read the text in a picture, use the OCR tool.</li></ul>`;
 
 /** The Image editor in `root` (#imageTool). drafts: { get(key), put(key, v) } (IndexedDB tusu-drafts). */
-export function openImage(root, { download, drafts }) {
+export function openImage(root, { download, drafts, openIn = null }) {
   root.innerHTML = `<input type="file" id="imgFile" class="ed-file" accept="${ACCEPT.join(',')}" tabindex="-1" aria-hidden="true">
     <div class="main-content ed-main"><div id="imageEditor" class="ed-box"></div><p class="ed-status" id="imageStatus" role="status"></p></div>`;
   const $ = (s) => root.querySelector(s);
@@ -53,13 +53,13 @@ export function openImage(root, { download, drafts }) {
     if (!fromDraft && Date.now() - pastedAt < 2000 && /^image\.(png|jpe?g)$/i.test(file.name)) { pastedAt = 0; file = new File([file], pastedName(file), { type: file.type }); }
     if (!fromDraft && !/\.(png|jpe?g|hei[cf])$/i.test(file.name) && !/^image\/(png|jpeg|hei[cf])$/.test(file.type)) { say(`${file.name} is not a PNG or JPG picture.`); return; }
     if (file.size > MAX_BYTES) { say(`${file.name} is over 50 MB: too large for the Image editor.`); return; }
-    if (ed?.isDirty() && !confirm('You have unsaved marks. Open another picture anyway?')) return;
+    if (ed?.isDirty() && !await askBox('Marks not saved', 'This picture has marks that are not downloaded or saved as a draft. Open another picture anyway?', { ok: 'Open the picture' })) return;
     const bytes = fromDraft?.bytes || await file.arrayBuffer(); const type = fromDraft?.type || file.type || (/\.png$/i.test(file.name) ? 'image/png' : HEIC.test(file.name) ? 'image/heic' : 'image/jpeg');
     const key = `image:${file.name}:${bytes.byteLength}`;
     let marks = fromDraft?.marks || null; let at = fromDraft?.at || 0;
     if (!fromDraft) {
       const d = await drafts.get(key);
-      if (d?.marks?.length && confirm(`A draft of ${file.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the picture without its marks.`)) { marks = d.marks; at = d.at; }
+      if (d?.marks?.length && await askBox('A draft is on this device', `A draft of ${file.name} saved on ${new Date(d.at).toLocaleString()} is on this device.`, { ok: 'Open the draft', cancel: 'Open the picture without it' })) { marks = d.marks; at = d.at; }
     }
     say(`Opening ${file.name} (${mb(bytes.byteLength)})…`);
     try {
@@ -89,7 +89,7 @@ export function openImage(root, { download, drafts }) {
       const png = ['png', 'PNG (.png)', 'Keeps transparent areas']; const jpg = ['jpg', 'JPG (.jpg)', `White under transparent areas · quality ${jpgQ}%`];
       const items = cur.type === 'image/png' ? [png, jpg] : [jpg, png];
       const more = [...(canCopy() ? [['copy', 'Copy picture', 'To paste into a chat or a document (PNG)']] : []), ...(canShare() ? [['share', 'Share…', 'Send it to another app; on an iPad or iPhone, Save Image puts it in Photos']] : [])];
-      actionMenu(dl, [...items, ['pdf', 'PDF (.pdf)', 'The marked picture on one page'], ...more], (v) => saveAs(v).catch((err) => { say(err.message); console.error(err); }));
+      actionMenu(dl, [...items, ['pdf', 'PDF (.pdf)', 'The marked picture on one page'], ...(openIn ? [['pdfedit', 'Open in PDF editor', 'The marked picture as a PDF page, to add more pages or sign']] : []), ...more], (v) => saveAs(v).catch((err) => { say(err.message); console.error(err); }));
     };
   }
 
@@ -128,6 +128,7 @@ export function openImage(root, { download, drafts }) {
       say('Making the JPG…'); const b = await ed.exportImage('image/jpeg', q / 100);
       download(new Uint8Array(await b.arrayBuffer()), `${base}.jpg`, 'image/jpeg'); say(`${base}.jpg downloaded (${mb(b.size)}, quality ${q}%)`); return;
     }
+    if (fmt === 'pdfedit') { say('Making the PDF…'); const out = await ed.exportImagePdf(); await openIn('pdf', new File([out], `${base}.pdf`, { type: 'application/pdf' })); return; }
     if (fmt === 'pdf') { say('Making the PDF…'); const out = await ed.exportImagePdf(); download(out, `${base}.pdf`, 'application/pdf'); say(`${base}.pdf downloaded (${mb(out.byteLength)})`); return; }
     say('Making the PNG…'); const b = await ed.exportImage('image/png');
     download(new Uint8Array(await b.arrayBuffer()), `${base}.png`, 'image/png'); say(`${base}.png downloaded (${mb(b.size)})`);

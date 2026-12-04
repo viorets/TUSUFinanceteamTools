@@ -8,7 +8,7 @@ import { imageDoc } from './image-page.js';
 import { pdfToBlocks, blocksToMd, blocksToText, blocksToDocx } from './pdf-text.js';
 import { htmlToBlocks } from './md-edit.js';
 import { parseRange } from './pdf-pages.js';
-import { actionMenu, noticeBox, openCard, progress } from './view-tools.js';
+import { actionMenu, askBox, noticeBox, openCard, progress } from './view-tools.js';
 
 const ACCEPT = ['.pdf', '.png', '.jpg', '.jpeg', 'application/pdf', 'image/png', 'image/jpeg'];
 const LOW = 0.85; // a line read with less confidence than this gets a light background
@@ -42,8 +42,8 @@ function blocksToHtml(blocks, { low = [], check = [] } = {}) {
   return html || '<p class="oc-none">No text was found on this page.</p>';
 }
 
-/** The OCR tool in `root` (#ocrTool). opts: { download, jszip, openInMd(name, text) }. */
-export function openOcr(root, { download, jszip, openInMd }) {
+/** The OCR tool in `root` (#ocrTool). opts: { download, jszip, openInMd(name, text), openIn(kind, file) }. */
+export function openOcr(root, { download, jszip, openInMd, openIn = null }) {
   root.innerHTML = `<div class="main-content oc-main"><div id="ocBox" class="oc-box"></div></div>`;
   const box = root.querySelector('#ocBox');
   let files = []; let results = []; // results: [{ name, pages: [{ n, pic, el (the text box) }] }]
@@ -74,17 +74,19 @@ export function openOcr(root, { download, jszip, openInMd }) {
         <button type="button" class="action-btn" id="ocDl">Download…</button>
         <button type="button" class="gc-btn" id="ocCopy">Copy all</button>
         <button type="button" class="gc-btn" id="ocMd">Open in Markdown editor</button>
+        ${openIn ? '<button type="button" class="gc-btn" id="ocDocx">Open in Word editor</button>' : ''}
         <label class="oc-ctl">Word font <select id="ocFont">${FONTS.map((f) => `<option${f === font ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       </div>
       <p class="oc-key" id="ocKey" hidden><span><span class="oc-low">Shaded line</span> check this line first</span><span><u class="oc-word">Wavy underline</u> a word to check (point at it for a suggestion)</span><span>Click a paragraph to outline it on the page</span></p>
       <div class="oc-out" id="ocOut"></div></div>`;
     const $ = (s) => box.querySelector(s);
     $('#ocEvery')?.addEventListener('change', (e) => { every = e.target.checked; try { localStorage.setItem('oc-every', every ? '1' : '0'); } catch { /* not kept */ } });
-    $('#ocOther').onclick = () => { if (!results.length || confirm('Start again with other files? The text read here (and your edits) will go.')) card(); };
+    $('#ocOther').onclick = async () => { if (!results.length || await askBox('Start again?', 'The text read here, and your edits, will go.', { ok: 'Start again' })) card(); };
     $('#ocGo').onclick = () => read().catch((err) => { say(err.message); console.error(err); });
     $('#ocFont').onchange = (e) => { font = e.target.value; try { localStorage.setItem('oc-font', font); } catch { /* not kept */ } };
     $('#ocDl').onclick = () => actionMenu($('#ocDl'), [['txt', 'Text (.txt)', 'Plain text; tables as tab-separated rows for Excel'], ['docx', 'Word (.docx)', 'Headings, lists and tables'], ['md', 'Markdown (.md)', 'Headings, lists and tables as Markdown']], (v) => save(v).catch((err) => { say(err.message); console.error(err); }));
     $('#ocCopy').onclick = async () => { try { await navigator.clipboard.writeText(blocksToText(allBlocks())); say('All the text copied'); } catch { say('The text could not be copied: this browser did not allow it.'); } };
+    $('#ocDocx')?.addEventListener('click', async () => { try { const [name] = baseName(); await openIn('docx', new File([await asFile('docx', allBlocks(), name)], `${name}.docx`, { type: TYPE.docx })); } catch (err) { say(err.message); console.error(err); } });
     $('#ocMd').onclick = () => { const [name] = baseName(); openInMd?.(`${name}.md`, blocksToMd(allBlocks())); };
   }
   const say = (t) => { const s = box.querySelector('#ocStatus'); if (s) s.textContent = t; };
