@@ -1,0 +1,54 @@
+/* Signature Creator (js/sign-create.js): the tool (#signTool) and its box from Sign in the PDF and Image editors. */
+.sg-main { gap: 14px; }
+.sg-modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2, var(--tint)); }
+.sg-modes button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
+.sg-modes button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.sg-pane { display: grid; gap: 10px; margin-top: 10px; }
+.sg-pane[hidden] { display: none; }
+/* The paper is always white, as a page is, also in dark mode: the ink is drawn as it will look. */
+.sg-paper { position: relative; aspect-ratio: 3 / 1; border: 1px solid var(--border-strong, var(--border)); border-radius: 14px; background: #fff; overflow: hidden; }
+.sg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; z-index: 1; }
+.sg-line { position: absolute; left: 7%; right: 7%; bottom: 26%; border-bottom: 1.5px solid #c9d4da; }
+.sg-x { position: absolute; left: 7%; bottom: 27%; font-size: 22px; line-height: 1; color: #9aabb4; }
+.sg-hint { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #9aabb4; font-size: 18px; pointer-events: none; }
+.sg-drawn .sg-hint { display: none; }
+.sg-check { background: #fff repeating-conic-gradient(#eef2f4 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
+.sg-prev { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: contain; }
+.sg-pempty { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; padding: 16px; text-align: center; background: #fff; }
+.sg-pempty p { margin: 0; color: #3d5a6c; font-size: 15px; max-width: 42ch; }
+.sg-pempty span { display: inline-flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.sg-pempty[hidden] { display: none; }
+.sg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.sg-row[hidden] { display: none; }
+.sg-seg { display: inline-flex; gap: 4px; }
+.sg-seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.sg-seg button[aria-checked="true"] { border-color: var(--primary, #1b4965); box-shadow: 0 0 0 2px var(--accent, #2babc2); }
+.sg-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
+.sg-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.sg-cut { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--ink-2); font-weight: normal; }
+.sg-cut output { min-width: 3ch; font-variant-numeric: tabular-nums; }
+.sg-save { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-main .sg-name { max-width: 360px; margin: 0; }
+.sg-modes button:focus-visible, .sg-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* My signatures */
+.sg-h { margin: 0 0 8px; }
+.sg-list { display: grid; gap: 10px; }
+.sg-item { display: grid; grid-template-columns: 88px 1fr; gap: 6px 10px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.sg-thumb { grid-row: span 2; display: grid; place-items: center; width: 88px; height: 48px; border-radius: 8px; background: #fff; }
+.sg-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sg-iname { font-weight: 600; overflow-wrap: anywhere; }
+.sg-iname small { font-weight: normal; color: var(--ink-2); }
+.sg-iacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sg-iacts .gc-btn { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.sg-none { margin: 0; color: var(--ink-2); font-size: 14px; }
+.sg-go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* The box from Sign */
+.vt-modal.sg-modal { max-width: 680px; }
+.sg-modal .sg-say:empty { display: none; }
+.sg-modal .sg-note { font-size: 13px; }
+@media (pointer: coarse) {
+  .sg-seg button, .sg-modes button, .sg-iacts .gc-btn { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .sg-acts { margin-left: 0; }
+}

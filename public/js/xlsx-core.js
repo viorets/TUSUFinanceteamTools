@@ -44,8 +44,10 @@ export function calcContent(cell) {
   const v = cell.value;
   if (v == null) return null;
   if (v instanceof Date) return toSerial(v);
-  if (typeof v === 'object') return v.error ?? (v.richText ? v.richText.map((r) => r.text).join('') : v.text ?? null);
-  if (typeof v === 'string' && /^[=+-]/.test(v)) return `'${v}`;
+  // Text goes to HyperFormula as text (a leading ' keeps it so): "302" typed as text is not a number, and SUM skips
+  // it, as in Excel.
+  if (typeof v === 'object') { const t = v.error ?? (v.richText ? v.richText.map((r) => r.text).join('') : v.text ?? null); return typeof t === 'string' && !v.error ? `'${t}` : t; }
+  if (typeof v === 'string') return `'${v}`;
   return v;
 }
 // Typed text -> value: "=..." formula, number (1,234 · 12% · ฿1,234), date (yyyy-mm-dd, d/m/yyyy; B.E. years over

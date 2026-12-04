@@ -47,6 +47,10 @@ export const RI = {
   saveAs: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13l3 3 3-3"/>'),
   pdf: '<span style="font:700 10px system-ui">PDF</span>', txt: '<span style="font:700 10px system-ui">TXT</span>',
   md: '<span style="font:700 10px system-ui">MD</span>', html: '<span style="font:700 9px system-ui">HTML</span>',
+  xlsx: '<span style="font:700 9px system-ui">XLSX</span>',
+  check: svg('<path d="M4 6h9M4 12h6M4 18h9"/><path d="m14 15 2.5 2.5L21 12"/>'),
+  showF: '<span style="font:italic 700 12px Georgia,serif">=f</span>',
+  trace: svg('<rect x="3" y="4" width="6" height="5" rx="1"/><rect x="3" y="15" width="6" height="5" rx="1"/><rect x="15" y="9.5" width="6" height="5" rx="1"/><path d="M9 6.5c3 0 3 5.5 6 5.5M9 17.5c3 0 3-5.5 6-5.5"/>'),
 };
 
 // spec: [{ tab: 'Home', groups: [{ label: 'Font', items: [item, …] }] }]. item:
@@ -87,11 +91,12 @@ const TH_LABELS = {
   "Draw on the page": "วาดบนหน้า",
   "Draw": "วาด",
   "Edit the header and footer (or double-click one)": "แก้หัวกระดาษและท้ายกระดาษ (หรือดับเบิลคลิก)",
-  "Export Markdown (.md)": "ส่งออก Markdown (.md)",
-  "Export PDF (print to PDF)": "ส่งออก PDF (พิมพ์เป็น PDF)",
-  "Export plain text (.txt)": "ส่งออกข้อความ (.txt)",
-  "Export web page (.html)": "ส่งออกหน้าเว็บ (.html)",
-  "Export": "ส่งออก",
+  "Download as": "ดาวน์โหลดเป็น",
+  "Download as Markdown (.md)": "ดาวน์โหลดเป็น Markdown (.md)",
+  "Download as PDF (print to PDF)": "ดาวน์โหลดเป็น PDF (พิมพ์เป็น PDF)",
+  "Download as plain text (.txt)": "ดาวน์โหลดเป็นข้อความ (.txt)",
+  "Download as a web page (.html)": "ดาวน์โหลดเป็นหน้าเว็บ (.html)",
+  "Download the tables as Excel (.xlsx), one sheet each": "ดาวน์โหลดตารางเป็น Excel (.xlsx) ตารางละชีต",
   "Fewer decimals": "ลดทศนิยม",
   "File name": "ชื่อไฟล์",
   "File": "ไฟล์",
@@ -161,8 +166,9 @@ const TH_LABELS = {
   "Download": "ดาวน์โหลด",
   "Open a file": "เปิดไฟล์",
 };
-export function ribbon(spec, prefix, start = 0) {
-  const el = document.createElement('div'); el.className = 'rb';
+// folded: start with only the tabs showing; a tap on a tab opens its groups (Excel on touch screens).
+export function ribbon(spec, prefix, start = 0, { folded = false } = {}) {
+  const el = document.createElement('div'); el.className = folded ? 'rb rb-min' : 'rb';
   const tabs = spec.map((t, i) => `<button type="button" role="tab" class="rb-tab${t.file ? ' rb-file' : ''}" id="${prefix}-tab-${i}" aria-selected="${i === start}" aria-controls="${prefix}-pan-${i}">${esc(say(t.tab))}</button>`).join('');
   const item = (it) => {
     if (it.btn) return `<button type="button" class="rb-btn" id="${it.btn}" title="${esc(say(it.title))}" aria-label="${esc(say(it.title))}"${it.toggle ? ' aria-pressed="false"' : ''}>${it.icon}${it.text ? `<span class="rb-txt">${esc(say(it.text))}</span>` : ''}</button>`;
@@ -173,6 +179,7 @@ export function ribbon(spec, prefix, start = 0) {
   };
   const panels = spec.map((t, i) => `<div class="rb-pan" role="tabpanel" id="${prefix}-pan-${i}" aria-labelledby="${prefix}-tab-${i}"${i !== start ? ' hidden' : ''}>${t.groups.map((g) => `<div class="rb-grp" role="group" aria-label="${esc(say(g.label))}"><div class="rb-items">${g.items.map(item).join('')}</div><span class="rb-glabel">${esc(say(g.label))}</span></div>`).join('')}</div>`).join('');
   el.innerHTML = `<div class="rb-tabs" role="tablist">${tabs}</div><div class="rb-pans">${panels}</div>`;
+  if (folded) el.querySelectorAll('.rb-tab').forEach((x) => { x.setAttribute('aria-expanded', 'false'); x.title = 'Show the ribbon'; });
   el.querySelector('.rb-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.rb-tab'); if (!b) return;
     // The open tab again: fold the groups away or back (Office's collapsed ribbon); any other tab unfolds them.

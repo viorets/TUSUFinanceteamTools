@@ -2,16 +2,11 @@
 // renamed copies as one ZIP (every browser) or, in Chrome and Edge, rename the files in their folder (with Undo).
 // Rules, applied in order: a name template with tokens, find and replace, numbering, letter case, tidy spaces.
 // An Excel or CSV list of old name -> new name can name the files instead. Presets keep a set of rules.
-import { noticeBox } from './view-tools.js';
-import { BI } from './pdf-merge.js';
+import { noticeBox, BI } from './view-tools.js';
+import { xlsx, jszip as loadZip } from './libs.js';
 
-const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 const STORE = 'tusu-rename-presets';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const loadZip = () => (window.JSZip ? Promise.resolve(window.JSZip) : new Promise((res, rej) => {
-  const s = document.createElement('script'); s.src = JSZIP; s.crossOrigin = 'anonymous';
-  s.onload = () => res(window.JSZip); s.onerror = () => rej(new Error('Could not load the ZIP tool. Try again.')); document.head.append(s);
-}));
 
 const thaiDigits = (s) => s.replace(/\d/g, (d) => String.fromCharCode(0x0E50 + +d));
 const splitName = (n) => { const m = /^(.*?)(\.[^.]{1,10})?$/.exec(n); return { base: m[1] || n, ext: m[2] ? m[2].slice(1) : '' }; };
@@ -127,7 +122,7 @@ export function openBatchRename(root, { download }) {
   $('#rnMap').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array' }); const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, blankrows: false, raw: false });
+      const XLSX = await xlsx(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, blankrows: false, raw: false });
       st.map = new Map(rows.filter((r) => r[0] && r[1]).map((r) => [String(r[0]).trim().normalize('NFC'), String(r[1]).trim()]));
       draw(); status(`${st.map.size} names from ${f.name}${st.files.length ? `; ${st.files.filter((x) => st.map.has(x.name.normalize('NFC'))).length} of the files are on it` : ''}`);
     } catch { status(`${f.name} could not be read: use an Excel or CSV file with old and new names in the first two columns.`); }

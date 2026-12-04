@@ -97,7 +97,7 @@
 .de-img { display: inline-block; vertical-align: bottom; }
 .de-img img { max-width: 100%; height: auto; }
 .de-tbl { border-collapse: collapse; margin: 2px 0; }
-.de-tbl td { padding: 0 7px; vertical-align: top; }
+.de-tbl td { padding: 0 8px; vertical-align: top; }
 .de-tbl.de-borders td { border: 1px solid #000; }
 .de-tbl td.de-vcont { border-top-color: transparent; }
 /* Word (js/docx-edit.js): one editable page; a drawing layer over it for text boxes and shapes. */
@@ -112,7 +112,7 @@
 .de-tab[data-leader="underscore"], .de-tab[data-leader="heavy"] { box-shadow: inset 0 -1px 0 currentColor; }
 .de-pop { position: absolute; z-index: 30; width: 320px; max-width: calc(100% - 16px); padding: 12px; border-radius: 14px; color: var(--ink); }
 .de-sform { display: grid; gap: 8px; font-size: 13px; }
-.de-sform label { display: grid; gap: 3px; margin: 0; font-weight: 600; font-size: 12px; color: var(--ink-2); }
+.de-sform label { display: grid; gap: 4px; margin: 0; font-weight: 600; font-size: 12px; color: var(--ink-2); }
 .de-sform label.de-chk { display: inline-flex; font-weight: normal; }
 .de-sform select, .de-sform input[type=number] { min-height: 34px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 16px; }
 .de-srow { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
@@ -153,7 +153,7 @@
 .de-tb { position: absolute; min-height: 1.4em; padding: 2px 4px; border: 1px dashed transparent; outline: none; white-space: pre-wrap; pointer-events: auto; cursor: text;
   font: 16pt "TH Sarabun New", "Sarabun", "Noto Sans Thai", sans-serif; line-height: 1.2; }
 .de-tb:hover, .de-tb:focus, .de-tb.on { border-color: #2babc2; }
-.de-gal { display: flex; gap: 3px; }
+.de-gal { display: flex; gap: 4px; }
 .de-sty { min-width: 74px; height: 36px; padding: 0 8px; justify-content: flex-start; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .de-sty span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; line-height: 1.1; }
 .de-findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -166,7 +166,7 @@
 .de-hintline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .de .oe-scroll { border-radius: 12px 12px 0 0; }
 .xe-tgal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-height: 210px; overflow: auto; }
-.xe-tst { display: grid; justify-items: center; gap: 3px; min-height: 64px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: 11px system-ui; cursor: pointer; }
+.xe-tst { display: grid; justify-items: center; gap: 4px; min-height: 64px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: 11px system-ui; cursor: pointer; }
 .xe-tst:hover, .xe-tst:focus-visible { border-color: var(--accent); background: var(--tint); }
 .xe-tst > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xe-tsw { display: grid; width: 56px; }

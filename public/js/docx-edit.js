@@ -11,8 +11,8 @@ import { cssZoom, floatBar, fullScreen, pageNav, viewBar } from './view-tools.js
 import { fileTab, ribbon, RI, setPressed } from './ribbon.js';
 import { pairHex } from './hex-color.js';
 import { arrowize, exec } from './rich-text.js';
+import { jszip, xlsx } from './libs.js';
 
-const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -21,11 +21,7 @@ const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 const THAI = /[฀-๿]/;
 const HIGHLIGHT = { darkYellow: '#808000', lightGray: '#d3d3d3', darkGray: '#a9a9a9' }; // the rest are CSS colour names
 
-const loadJSZip = () => window.JSZip ? Promise.resolve(window.JSZip) : new Promise((res, rej) => {
-  const s = document.createElement('script'); s.src = JSZIP; s.crossOrigin = 'anonymous';
-  s.onload = () => res(window.JSZip); s.onerror = () => rej(new Error('Could not load the Word tools. Try again.'));
-  document.head.append(s);
-});
+const loadJSZip = jszip;
 
 const parse = (s) => new DOMParser().parseFromString(s, 'application/xml');
 const kids = (el, name) => el ? [...el.children].filter((c) => c.namespaceURI === W && c.localName === name) : [];
@@ -405,7 +401,7 @@ export async function openDocxEditor(root, bytes) {
     ] },
     { tab: 'Find & export', groups: [
       { label: 'Find', items: [{ btn: 'de-find', icon: RI.find, title: 'Find and replace (Ctrl+F / Ctrl+H)', text: 'Find & replace' }] },
-      { label: 'Export', items: [{ btn: 'de-x-pdf', icon: RI.pdf, title: 'Export PDF (print to PDF)' }, { btn: 'de-x-txt', icon: RI.txt, title: 'Export plain text (.txt)' }, { btn: 'de-x-md', icon: RI.md, title: 'Export Markdown (.md)' }, { btn: 'de-x-html', icon: RI.html, title: 'Export web page (.html)' }] },
+      { label: 'Download as', items: [{ btn: 'de-x-pdf', icon: RI.pdf, title: 'Download as PDF (print to PDF)' }, { btn: 'de-x-txt', icon: RI.txt, title: 'Download as plain text (.txt)' }, { btn: 'de-x-md', icon: RI.md, title: 'Download as Markdown (.md)' }, { btn: 'de-x-html', icon: RI.html, title: 'Download as a web page (.html)' }, { btn: 'de-x-xlsx', icon: RI.xlsx, title: 'Download the tables as Excel (.xlsx), one sheet each' }] },
     ] },
   ];
   root.innerHTML = `<div class="oe de"><div class="oe-bar de-bar"><div class="de-top"></div>
@@ -867,11 +863,17 @@ export async function openDocxEditor(root, bytes) {
   function search() {
     const q = $('#de-q').value; matches = []; mi = -1; if (!q) { $('#de-count').textContent = ''; return; }
     const cs = $('#de-case').checked; const whole = $('#de-word').checked;
-    const re = new RegExp(`${whole ? '(?<![\\p{L}\\p{N}])' : ''}${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${whole ? '(?![\\p{L}\\p{N}])' : ''}`, `gu${cs ? '' : 'i'}`);
+    // no lookbehind (Safari before 16.4): the character before a match is checked in code
+    const re = new RegExp(`${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${whole ? '(?![\\p{L}\\p{N}])' : ''}`, `gu${cs ? '' : 'i'}`);
+    const wordCh = /[\p{L}\p{N}]/u;
     page.querySelectorAll('.de-p').forEach((d) => {
       const nodes = []; const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let txt = '';
       for (let n = w.nextNode(); n; n = w.nextNode()) { nodes.push([n, txt.length]); txt += n.data; }
-      for (const m of txt.matchAll(re)) {
+      re.lastIndex = 0;
+      for (let m = re.exec(txt); m; m = re.exec(txt)) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        const before = [...txt.slice(Math.max(0, m.index - 2), m.index)].pop();
+        if (whole && before && wordCh.test(before)) { re.lastIndex = m.index + 1; continue; }
         const at = (o, end) => { for (let k = nodes.length - 1; k >= 0; k--) { if (o > nodes[k][1] || (!end && o === nodes[k][1])) return [nodes[k][0], o - nodes[k][1]]; } return [nodes[0][0], 0]; };
         const r = document.createRange(); const a = at(m.index, false), b = at(m.index + m[0].length, true); r.setStart(...a); r.setEnd(...b); matches.push(r);
       }
@@ -918,6 +920,21 @@ export async function openDocxEditor(root, bytes) {
   const docHtml = () => { paginate(0); try { return docHtml0(); } finally { paginate(); } };
   const docHtml0 = () => `<!doctype html><html><head><meta charset="utf-8"><title>${baseName()}</title><style>body{margin:0;background:#fff}.de-page{margin:0 auto;box-sizing:border-box;color:#000;line-height:1.2}.de-p{white-space:pre-wrap;min-height:1.2em;position:relative}.de-li::before{content:attr(data-marker);position:absolute;left:calc(-1*var(--hang,18pt))}.de-tbl{border-collapse:separate;border-spacing:0}.de-tbl.de-borders td{border:solid #000;border-width:0 1px 1px 0}.de-tbl.de-borders tr:first-child>td{border-top-width:1px}.de-tbl.de-borders td:first-child{border-left-width:1px}.de-tbl.de-borders tr.de-pgtop>td{border-top-width:1px}.de-tbl td{padding:0 7px;vertical-align:top}.de-keep{display:none}.de-pf{background:#fff}.de-hfbox{color:#000;line-height:1.2}.de-hfbox:empty{display:none}.de-page{background:none!important;box-shadow:none!important}@page{size:${pgW / 1440}in ${pgH / 1440}in;margin:0}</style></head><body>${(() => { const c = sheet.cloneNode(true); c.querySelector('.de-page').removeAttribute('contenteditable'); c.querySelectorAll('.de-changed').forEach((x) => x.classList.remove('de-changed')); c.style.zoom = ''; return c.innerHTML; })()}</body></html>`;
   $('#de-x-html').onclick = () => exportFile(docHtml(), 'html', 'text/html');
+  // Tables to Excel (js/tables-xlsx.js): each table of the document as it is now, edits included, on a sheet of its
+  // own. A merged cell's text goes in its first cell; figures become numbers. A table inside a cell is left out.
+  $('#de-x-xlsx').onclick = async () => {
+    const tbls = [...page.querySelectorAll('table.de-tbl')].filter((t) => !t.parentElement.closest('table.de-tbl'));
+    if (!tbls.length) { status('This document has no tables.'); return; }
+    const rowsOf = (t) => [...t.rows].map((tr) => [...tr.cells].flatMap((td) => {
+      const text = td.classList.contains('de-vcont') ? '' : [...td.querySelectorAll(':scope > .de-p')].map(plainText).join('\n');
+      return [text, ...Array(Math.max(0, td.colSpan - 1)).fill('')];
+    }));
+    try {
+      const [XLSX, { tablesToXlsx }] = await Promise.all([xlsx(), import('./tables-xlsx.js')]);
+      exportFile(tablesToXlsx(XLSX, tbls.map((t, i) => ({ name: `table ${i + 1}`, rows: rowsOf(t) }))), 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      status(`${baseName()}.xlsx downloaded (${tbls.length} table${tbls.length > 1 ? 's' : ''}, one sheet each)`);
+    } catch (err) { status(err.message); console.error(err); }
+  };
   $('#de-x-pdf').onclick = () => {
     const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.append(f);
     f.srcdoc = docHtml(); f.onload = () => { setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }, 300); };
@@ -1461,6 +1478,16 @@ export async function openDocxEditor(root, bytes) {
 
   wordCount();
   return {
+    // Find in files: scroll to a paragraph of the body, found by its text (the nearest one with that text to its place
+    // in the file, as headers may also have paragraphs), and select it.
+    goTo({ para = 0, text = '' } = {}) {
+      const all = paras(); const want = text.replace(/\s+/g, ' ').trim();
+      let best = all[para] || null;
+      if (want) { let d = Infinity; all.forEach((el, i) => { if (plainText(el).replace(/\s+/g, ' ').trim() === want && Math.abs(i - para) < d) { d = Math.abs(i - para); best = el; } }); }
+      if (!best) return;
+      best.scrollIntoView({ block: 'center' });
+      const r = document.createRange(); r.selectNodeContents(best); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    },
     isDirty: () => dirty || page.querySelector('.de-changed') != null,
     async save() {
       document.activeElement?.blur?.();

@@ -1,0 +1,49 @@
+/* OCR tool (js/ocr.js): the options bar, then each page's picture beside its editable text. The picture and the text
+   are white paper in both modes (as documents are across the site); the frame follows the site's tokens. */
+.oc-main { flex: 1 1 auto; width: 100%; box-sizing: border-box; min-width: 0; flex-direction: column; align-items: stretch !important; justify-content: flex-start !important; overflow: visible !important; } /* the whole width, top down (index.html .main-content centres) */
+.oc-box { width: 100%; min-width: 0; }
+.oc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.oc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.oc-files { flex: 1 1 260px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.oc-files span { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.oc-ctl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.oc-ctl input, .oc-ctl select { min-height: 44px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.oc-ctl input { width: 9em; }
+.oc-chk { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.oc-chk input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.oc-bar .action-btn, .oc-bar .gc-btn, .oc-acts .action-btn, .oc-acts .gc-btn { min-height: 44px; margin: 0; }
+.oc-hint { margin: -4px 4px 0; font-size: 13px; color: var(--ink-2); }
+.oc-status { margin: 0 4px; min-height: 1.2em; font-size: 14px; color: var(--ink-2); }
+.oc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: sticky; top: 12px; z-index: 5; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--glass-solid, var(--surface)); box-shadow: var(--shadow-card, none); }
+.oc-acts[hidden] { display: none; }
+@media (max-width: 900px) { .oc-acts { top: 72px; } }
+@media (max-width: 600px) { .oc-acts { position: static; } } /* on a phone the wrapped bar would cover a fifth of the text */
+.oc-file h3 { margin: 8px 4px 10px; font-size: 16px; overflow-wrap: anywhere; }
+.oc-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; align-items: start; }
+.oc-pic { margin: 0; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.oc-pic img { display: block; width: 100%; height: auto; }
+.oc-img { position: relative; }
+/* the clicked paragraph's place on the page (js/ocr.js outline) */
+.oc-mark { position: absolute; box-sizing: border-box; border: 2px solid #c25b00; border-radius: 4px; background: rgba(255, 196, 0, .16); pointer-events: none; }
+.oc-mark[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .oc-mark { transition: left .15s ease, top .15s ease, width .15s ease, height .15s ease; } }
+.oc-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 4px; font-size: 13px; color: var(--ink-2); }
+.oc-key[hidden] { display: none; }
+.oc-key > span { display: inline-flex; align-items: baseline; gap: 6px; }
+.oc-key .oc-low, .oc-key .oc-word { color: #1b1f23; padding: 0 4px; }
+.oc-key .oc-word { background: #fff; border-radius: 3px; }
+.oc-pic figcaption { padding: 6px 10px; font-size: 12.5px; color: #3d5a6c; border-top: 1px solid #e3ebef; }
+.oc-text { min-height: 120px; padding: 16px 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: #fff; color: #1b1f23; color-scheme: light;
+  font-family: "Sarabun", "Noto Sans Thai", sans-serif; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; outline: none; }
+.oc-text:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.oc-text > :first-child { margin-top: 0; } .oc-text > :last-child { margin-bottom: 0; }
+.oc-text h2, .oc-text h3, .oc-text h4 { font-family: "Prompt", "Sarabun", sans-serif; color: #002d37; line-height: 1.3; margin: 1em 0 .4em; }
+.oc-text p, .oc-text ul, .oc-text ol, .oc-text table { margin: 0 0 .8em; }
+.oc-text table { border-collapse: collapse; max-width: 100%; display: block; overflow: auto; }
+.oc-text td { border: 1px solid #c9d6dc; padding: 4px 8px; vertical-align: top; }
+.oc-low { background: #fff4cc; border-radius: 3px; } /* OCR was unsure of this line: look here first */
+.oc-word { text-decoration: underline wavy #c25b00; text-underline-offset: 3px; }
+u.oc-word { cursor: help; }
+.oc-none { color: #5a6b75; font-style: italic; }
+@media (max-width: 900px) { .oc-page { grid-template-columns: minmax(0, 1fr); } }
+.oc .action-btn { width: auto; padding-left: 22px; padding-right: 22px; }

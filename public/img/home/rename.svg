@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" width="500" height="200">
+  <rect x="20" y="23" width="194" height="154" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="260" y="23" width="220" height="154" rx="9" style="fill:var(--s2,#2babc2)" fill-opacity=".12"/>
+  <rect x="260" y="23" width="220" height="154" rx="9" fill="none" style="stroke:var(--s3,#5f9aa3)" stroke-width="3"/>
+  <path d="M21 74H213M21 126H213M261 74H479M261 126H479" fill="none" stroke="#cbd5e1" stroke-width="3"/>
+  <g font-family="Tahoma, system-ui, sans-serif" font-size="25" fill="#1b4965">
+    <text x="33" y="57">scan_0412.pdf</text>
+    <text x="33" y="109">scan_0413.pdf</text>
+    <text x="33" y="161">scan_0414.pdf</text>
+    <text x="272" y="57">01 งบประมาณ.pdf</text>
+    <text x="272" y="109">02 รายรับ.pdf</text>
+    <text x="272" y="161">03 สรุป.pdf</text>
+  </g>
+  <path d="M224 49H250M242 42L250 49L242 56M224 100H250M242 93L250 100L242 107M224 152H250M242 145L250 152L242 159"
+        fill="none" style="stroke:var(--s1,#006371)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -19,20 +19,20 @@
     <script>try { var ic = localStorage.getItem('site-ui-icon'); if (ic) document.querySelector('link[rel="icon"]').href = ic; } catch (e) {}</script>
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-    <!-- SheetJS for reading Excel files -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <!-- Plotly for Data Visualization and SVG export -->
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
-    
+    <!-- SheetJS, Plotly and JSZip load when a tool first needs them (js/libs.js), not with the page. -->
+
     <!-- LINE Seed Sans TH comes from fonts/ (css/markup.css) -->
     <!-- PDF editor: text box fonts (Noto Sans Thai, Sarabun) and editor styles -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/markup.css">
+    <link rel="stylesheet" href="css/ocr.css">
     <link rel="stylesheet" href="css/office-edit.css">
     <link rel="stylesheet" href="css/view-tools.css">
     <link rel="stylesheet" href="css/gantt.css">
     <link rel="stylesheet" href="css/batch.css">
+    <link rel="stylesheet" href="css/sign.css">
     <link rel="stylesheet" href="css/md-edit.css">
+    <link rel="stylesheet" href="css/home.css">
     
     <style>
         /* Theme Configuration based on Coolors Palette */
@@ -88,6 +88,7 @@
             padding: 18px 12px 12px;
             border-radius: 24px; /* glass surface, border and shadow: css/themes.css */
             overflow-y: auto;
+            overscroll-behavior: contain; /* scrolling the tool list does not scroll the page */
             scrollbar-width: thin;
             z-index: 10;
         }
@@ -126,7 +127,7 @@
         .tab-group { display: block; margin: 16px 12px 6px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
         .tab-group:first-child { margin-top: 0; }
         .sr-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-        .tab-btn .beta { margin-left: auto; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: normal; background: var(--tint); }
+        .tab-btn .beta { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: normal; background: var(--tint); }
         .tab-btn.active .beta { background: rgba(255, 255, 255, .2); }
         .theme-pick { padding: 0 6px; }
         .pick-label, .mode-pick legend { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink-2); margin: 0 0 6px; padding: 0; }
@@ -148,7 +149,7 @@
         .chart-pick summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .chart-pick[open] summary svg { transform: rotate(180deg); }
         .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; padding: 8px; border-radius: 12px; } /* glass: css/themes.css */
-        .chart-opt { position: relative; display: flex; margin: 0; padding: 5px; border-radius: 6px; cursor: pointer; }
+        .chart-opt { position: relative; display: flex; margin: 0; padding: 6px; border-radius: 6px; cursor: pointer; }
         .chart-opt:hover { background: var(--tint); }
         .chart-opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
         .chart-opt:has(input:checked) { box-shadow: 0 0 0 2px var(--primary); }
@@ -322,12 +323,17 @@
         .cx-group[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
         .cx-group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
         .cx-hint { margin: 6px 0 0; }
+        .cx-label { font-size: 13px; color: var(--ink-2); }
+        .cx-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+        .cx-file-name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--ink-2); }
+        .cx-file .gc-btn { min-height: 44px; margin: 0; }
         .cx-sub { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
         .cx-muted { margin: 0; font-size: 13px; color: var(--ink-2); }
         .control-row > .control-group { min-width: 0; }
         .filters-container { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
         .cx-main { flex-direction: column; align-items: stretch; justify-content: flex-start; min-width: 0; }
         .cx-bar { margin-bottom: 4px; }
+        .cx-bar .gc-btn svg { margin-left: 6px; vertical-align: -2px; } /* the chevron: Download SVG opens a menu */
         .cx-status { margin: 0 0 8px; min-height: 1.4em; font-size: 13px; color: var(--ink-2); }
         .cx-status.cx-error { color: var(--danger); font-weight: 600; }
         .cx-stage { min-width: 0; }
@@ -380,9 +386,9 @@
         .export-actions {
             display: flex;
             gap: 10px;
-            margin-top: 15px;
+            margin-top: 16px;
             border-top: 2px dashed var(--border-color);
-            padding-top: 15px;
+            padding-top: 16px;
         }
         
         .export-actions .action-btn {
@@ -392,8 +398,12 @@
         /* Excel to Word table (js/word-table.js) */
         .wt-main { align-items: flex-start !important; justify-content: flex-start !important; background: var(--surface-2); }
         .wt-paper { width: 100%; min-height: 240px; box-sizing: border-box; padding: 32px; background: #ffffff; color: #000000; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); overflow: auto; }
-        .wt-empty { color: var(--ink-2); text-align: center; margin: 60px auto; max-width: 44ch; line-height: 1.5; }
+        .wt-empty { color: var(--ink-2); text-align: center; margin: 48px auto; max-width: 44ch; line-height: 1.5; }
         .wt-label { font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+        .wt-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .wt-file-name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--ink-2); }
+        .wt-file .gc-btn { min-height: 44px; margin: 0; }
+        @media (pointer: coarse) { .wt-side .wt-opts label { min-height: 44px; } }
         .wt-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: center; }
         .wt-group { grid-column: 1 / -1; font-size: 11px; color: var(--ink-2); margin-top: 4px; }
         .wt-tile { display: grid; place-items: center; height: 46px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: #ffffff; cursor: pointer; }
@@ -433,7 +443,6 @@
         .ed-empty .ed-ic { color: var(--primary); }
         .ed-empty h2 { margin: 8px auto 6px; font-size: 20px; } /* gradient title: css/themes.css */
         .ed-empty p { margin: 0 0 4px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
-        .ed-empty .ed-open { width: auto; margin: 16px auto 8px; padding: 12px 28px; }
         .ed-empty .ed-limit { font-size: 13px; }
         .ed-empty .ed-help { margin: 16px 0 0; font-size: 13px; line-height: 1.5; text-align: left; }
         .ed-drop .main-content { box-shadow: 0 0 0 3px var(--accent); }
@@ -458,8 +467,12 @@
     <div class="scrim" id="scrim"></div>
     <nav class="side" id="side" aria-label="Tools">
         <div class="brand"><img class="brand-icon" src="favicon.png?v=2" alt="" width="34" height="34"><h1>TUSU: Finance team <span>Data Tools</span></h1></div>
+        <!-- Appearance and chart colours, folded into one row so every tool fits in the bar (antislop audit 002 #2).
+             The summary shows the chart colours in use. -->
+        <details class="look" id="lookPick">
+            <summary class="look-sum"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg><span class="look-label">Appearance</span><span class="look-now" id="lookNow" aria-hidden="true"></span><svg class="look-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="theme-pick">
-            <fieldset class="mode-pick" id="modePick"><legend>Appearance</legend>
+            <fieldset class="mode-pick" id="modePick"><legend>Light or dark</legend>
                 <label title="Light"><input type="radio" name="mode" value="light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span></label>
                 <label title="Dark"><input type="radio" name="mode" value="dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span>Dark</span></label>
                 <label title="Follow this device"><input type="radio" name="mode" value="auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Device</span></label>
@@ -471,19 +484,30 @@
             </details>
             <label class="whole-site" title="The chart colours also colour the site: page, panels, text and buttons. The two TUSU themes keep the site's own colours."><input type="checkbox" id="wholeSite"> Use for the whole site</label>
         </div>
+        </details>
+
+        <!-- Find a tool or an action (js/palette.js); also Ctrl/⌘+K from anywhere. -->
+        <button type="button" class="find-btn" id="findBtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find a tool<span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span></button>
 
         <div class="tabs-container" id="toolList" role="tablist" aria-orientation="vertical" aria-label="Tools">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="homeTool" onclick="switchTab('homeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Start</span></button>
             <span class="tab-group" aria-hidden="true">Make</span>
-            <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="svgTool" onclick="switchTab('svgTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg><span>Chart from Excel</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="svgTool" onclick="switchTab('svgTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg><span>Chart from Excel</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="wordTool" onclick="switchTab('wordTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg><span>Word table from Excel</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="ganttTool" onclick="switchTab('ganttTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v16h18"/><path d="M7 8h6M10 12h8M8 16h5"/></svg><span>Gantt chart</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="signTool" onclick="switchTab('signTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-9 6-9s-1 8 1 8 3-5 4-5 0 4 2 4 2-2 3-2"/><path d="M3 21h18"/></svg><span>Signature creator</span></button>
             <span class="tab-group" aria-hidden="true">Edit</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="pdfTool" onclick="switchTab('pdfTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 17 .8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z"/></svg><span>PDF markup</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="imageTool" onclick="switchTab('imageTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><span>Image editor</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="docxTool" onclick="switchTab('docxTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Word editor</span><span class="beta">beta</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="xlsxTool" onclick="switchTab('xlsxTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/></svg><span>Excel editor</span><span class="beta">beta</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mdTool" onclick="switchTab('mdTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M16 9v6M13.5 12.5 16 15l2.5-2.5"/></svg><span>Markdown editor</span></button>
+            <span class="tab-group" aria-hidden="true">Check</span>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="findTool" onclick="switchTab('findTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M8 10.5h5"/></svg><span>Find in files</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="compareTool" onclick="switchTab('compareTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M5.5 9h2M16.5 9h2M16.5 13h2"/></svg><span>Compare</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="ocrTool" onclick="switchTab('ocrTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 9h8M8 12h8M8 15h5"/></svg><span>OCR: text from scans</span></button>
             <span class="tab-group" aria-hidden="true">Batch</span>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Merge PDFs</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Organise PDFs</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="renameTool" onclick="switchTab('renameTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h9"/><path d="m15.5 18.5 5-5-2-2-5 5-.6 2.6z"/></svg><span>Rename files</span></button>
         </div>
     </nav>
@@ -492,14 +516,18 @@
     <!-- ========================================== -->
     <!-- TOOL 1: CHART FROM EXCEL (Plotly → SVG)      -->
     <!-- ========================================== -->
-    <div id="svgTool" class="tool-view active">
+    <!-- START PAGE (js/home.js): pick a tool by its result, drop a file, continue a draft -->
+    <div id="homeTool" class="tool-view active"></div>
+
+    <div id="svgTool" class="tool-view">
         <!-- Options: Data first (the only part needed to get a chart), then Style and Text, folded until wanted. -->
         <div class="sidebar cx-side">
             <fieldset class="cx-group">
                 <legend>Data</legend>
                 <div class="control-group">
-                    <label for="fileInput">Excel or CSV file</label>
-                    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" />
+                    <span class="cx-label" id="cxFileLabel">Excel or CSV file</span>
+                    <div class="cx-file"><span class="cx-file-name" id="cxFileName" aria-describedby="cxFileLabel">No file yet</span><button type="button" class="gc-btn" id="cxOpen">Open a file…</button></div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
                     <p class="help-text cx-hint">First sheet; the first row holds the column names.</p>
                 </div>
                 <div class="control-group">
@@ -601,20 +629,11 @@
         <div class="main-content cx-main">
             <div class="gc-bar cx-bar">
                 <h2 class="gc-h">Chart</h2>
-                <button type="button" class="gc-btn gc-primary" id="exportSvgBtn" disabled>Download SVG</button>
+                <button type="button" class="gc-btn gc-primary" id="exportSvgBtn" aria-haspopup="menu" disabled>Download SVG<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             </div>
             <p class="cx-status" id="chartStatus" role="status"></p>
             <div class="cx-stage">
-                <div class="cx-empty" id="chartEmpty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/></svg>
-                    <h3>Make a chart from an Excel sheet</h3>
-                    <p>Pick a sheet with column names in the first row, such as months and amounts. The chart takes the team colours, and the SVG pastes sharp into Word, PowerPoint and Canva.</p>
-                    <div class="cx-acts">
-                        <button type="button" class="action-btn" id="chartOpen">Open a file</button>
-                        <button type="button" class="gc-btn" id="chartExample">Try an example</button>
-                    </div>
-                    <p class="cx-muted">.xlsx, .xls or .csv · the file stays on this device</p>
-                </div>
+                <div id="chartEmpty"></div> <!-- the open-a-file card: js/chart.js (openCard) -->
                 <div id="chart" hidden></div>
             </div>
         </div>
@@ -632,18 +651,16 @@
         <input type="file" id="pdfFileInput" class="ed-file" accept="application/pdf,.pdf" tabindex="-1" aria-hidden="true">
         <div class="main-content ed-main">
             <div id="pdfEditor" class="ed-box">
-                <div class="ed-empty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 17 .8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z"/></svg>
-                    <h2>Mark up a PDF</h2>
-                    <p>Edit the PDF's own text, add text, highlights, lines, arrows and drawings, then download a marked copy, or turn the PDF's text into Word or Markdown. The original file is not changed.</p>
-                    <button type="button" class="action-btn ed-open" data-open="pdf">Open a file</button>
-                    <p class="ed-limit">PDF up to 100 MB (over 12 MB can be slow on iPad) · or drop it here · drafts stay on this device</p>
-                    <p class="help-text ed-help">Text box: select letters and press <b>B</b>, <i>I</i>, <u>U</u>, <s>S</s> or the highlighter (Ctrl+B / I / U, Ctrl+Shift+X). Typing <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜. Hold Shift for straight lines and squares. Zoom with Ctrl + mouse wheel, a pinch, or − / +.</p>
-                </div>
             </div>
             <p class="ed-status" id="pdfStatus" role="status"></p>
         </div>
     </div>
+
+    <!-- OCR TOOL (js/ocr.js, Phase O)             -->
+    <div id="ocrTool" class="tool-view ed-view"></div>
+
+    <!-- IMAGE EDITOR (js/image-edit.js, Phase I)  -->
+    <div id="imageTool" class="tool-view ed-view"></div>
 
     <!-- ========================================== -->
     <!-- TOOL 4: EXCEL EDITING (prototype)           -->
@@ -652,14 +669,6 @@
         <input type="file" id="xlsxFileInput" class="ed-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true">
         <div class="main-content ed-main">
             <div id="xlsxEditor" class="ed-box">
-                <div class="ed-empty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-                    <h2>Edit an Excel file</h2>
-                    <p>Cells, formulas (calculated live), formatting, rows and columns, sort and filter. Download the workbook or one sheet as CSV, TSV, text, JSON or HTML.</p>
-                    <button type="button" class="action-btn ed-open" data-open="xlsx">Open a file</button>
-                    <p class="ed-limit">Excel workbook (.xlsx) · or drop it here · charts, images and pivot tables are not kept</p>
-                    <p class="help-text ed-help">Click a cell and type (F2 or double-click edits it). Drag or Shift+click to select a range; copy and paste work with Excel. Drag the small square to fill a series. The Name Box jumps to an address; sheets are tabs at the bottom.</p>
-                </div>
             </div>
             <p class="ed-status" id="xlsxStatus" role="status"></p>
         </div>
@@ -672,14 +681,6 @@
         <input type="file" id="docxFileInput" class="ed-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabindex="-1" aria-hidden="true">
         <div class="main-content ed-main">
             <div id="docxEditor" class="ed-box">
-                <div class="ed-empty">
-                    <svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
-                    <h2>Edit a Word file</h2>
-                    <p>Edit the page as in Word: fonts, colours, lists, styles, text boxes and shapes. Download it as .docx, or export PDF, text, Markdown or HTML.</p>
-                    <button type="button" class="action-btn ed-open" data-open="docx">Open a file</button>
-                    <p class="ed-limit">Word document (.docx) · or drop it here · shown in pages with headers and footers</p>
-                    <p class="help-text ed-help">Enter starts a new paragraph. Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser. Find &amp; export finds and replaces text. Insert draws text boxes, lines, arrows, rectangles and pen strokes.</p>
-                </div>
             </div>
             <p class="ed-status" id="docxStatus" role="status"></p>
         </div>
@@ -690,10 +691,23 @@
     <!-- ========================================== -->
     <div id="ganttTool" class="tool-view"></div>
 
+    <!-- SIGNATURE CREATOR (js/sign-create.js)     -->
+    <div id="signTool" class="tool-view"></div>
+
     <!-- ========================================== -->
     <!-- TOOL 7: MARKDOWN EDITING (js/md-edit.js)   -->
     <!-- ========================================== -->
     <div id="mdTool" class="tool-view ed-view"></div>
+
+    <!-- ========================================== -->
+    <!-- FIND IN FILES (js/find-files.js)           -->
+    <!-- ========================================== -->
+    <div id="findTool" class="tool-view"></div>
+
+    <!-- ========================================== -->
+    <!-- COMPARE TWO VERSIONS (js/compare.js)       -->
+    <!-- ========================================== -->
+    <div id="compareTool" class="tool-view"></div>
 
     <!-- ========================================== -->
     <!-- TOOL 8: MERGE PDFS (js/pdf-merge.js)       -->
@@ -713,6 +727,11 @@
         // --- TAB MANAGEMENT ---
         // Narrow screens: the top bar shows the open tool's icon and name.
         function showNow(b) { const now = document.querySelector('.tool-now'); if (now && b) now.replaceChildren(...[...b.children].map((c) => c.cloneNode(true))); }
+        function keepInView(b) {
+            const side = document.getElementById('side'); if (!side || !b || side.scrollHeight <= side.clientHeight) return;
+            const r = b.getBoundingClientRect(); const s = side.getBoundingClientRect();
+            if (r.top < s.top + 12) side.scrollTop -= s.top + 12 - r.top; else if (r.bottom > s.bottom - 12) side.scrollTop += r.bottom - (s.bottom - 12);
+        }
         function switchTab(tabId, btnElement) {
             // Update active states for views
             document.querySelectorAll('.tool-view').forEach(view => view.classList.remove('active'));
@@ -722,6 +741,8 @@
             document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.remove('active'); btn.setAttribute('aria-selected', 'false'); });
             btnElement.classList.add('active');
             btnElement.setAttribute('aria-selected', 'true');
+            // On a short screen the tool list scrolls inside the bar (owner's choice, 2 Dec 2026): the open tool is kept in view.
+            keepInView(btnElement);
             // Narrow screens: the open tool shows in the top bar, and the drawer closes once a tool is chosen.
             showNow(btnElement);
             if (window.toolDrawer?.isOpen()) window.toolDrawer.set(false);
@@ -756,481 +777,27 @@
         });
         // Tool names as tooltips.
         document.querySelectorAll('.tab-btn').forEach((b) => { b.title = b.querySelector('span').textContent; });
-        // Open the tool named in the address (#svg, #word, #pdf, #gantt, #xlsx, #docx, #md, #merge, #rename).
+        // Open the tool named in the address (#home, #svg, #word, #pdf, #gantt, #sign, #xlsx, #docx, #md, #find, #compare, #merge, #rename); none opens Start.
         (() => { const b = document.querySelector(`[aria-controls="${location.hash.slice(1)}Tool"]`); if (b) switchTab(b.getAttribute('aria-controls'), b); })();
         { const now = document.querySelector('.tool-now'); if (now && !now.childNodes.length) showNow(document.querySelector('.tab-btn.active')); }
 
-        // ==========================================
-        // TOOL 1 LOGIC: EXCEL TO SVG (Original Code)
-        // ==========================================
-        // Chart colours follow the site theme (js/themes.js calls applyChartTheme); these are the default theme's.
-        let themeColors = ["#1b4965", "#5fa8d3", "#62b6cb", "#bee9e8", "#cae9ff"];
-        let treemapColors = ["#1b4965", "#3a7a9e", "#5fa8d3", "#62b6cb", "#8fcad6", "#bee9e8", "#cae9ff"];
-        const themeBg = "#ffffff";
-        let themeFg = "#1b4965";
-        let themeFont = "'LINE Seed Sans TH', 'LINE Seed TH', sans-serif"; // set by the Chart font select (module script below)
-
-        let rawData = [];
-        let filteredData = [];
-        let columns = [];
-        let filterState = {};
-
-        const fileInput = document.getElementById('fileInput');
-        const chartTypeSelect = document.getElementById('chartType');
-        const xAxisSelect = document.getElementById('xAxis');
-        const yAxisSelect = document.getElementById('yAxis');
-        const yAxis2Select = document.getElementById('yAxis2');
-        const yAxis2Group = document.getElementById('yAxis2Group');
-        const colorGroup2 = document.getElementById('colorGroup2');
-        
-        const val1ColorInput = document.getElementById('val1Color');
-        const val2ColorInput = document.getElementById('val2Color');
-        const presets1 = document.getElementById('presets1');
-        const presets2 = document.getElementById('presets2');
-        
-        const labelPositionSelect = document.getElementById('labelPosition');
-        const dashXAxisCheckbox = document.getElementById('dashXAxis');
-        const gradientCheckbox = document.getElementById('gradientFill');
-        try { gradientCheckbox.checked = localStorage.getItem('chart-gradient') === '1'; } catch { /* storage off */ }
-        gradientCheckbox.addEventListener('change', () => { try { localStorage.setItem('chart-gradient', gradientCheckbox.checked ? '1' : '0'); } catch { /* not kept */ } });
-        const dynamicFiltersContainer = document.getElementById('dynamicFilters');
-        const exportSvgBtn = document.getElementById('exportSvgBtn');
-        const labelFontSizeInput = document.getElementById('labelFontSize');
-        const labelFontColorInput = document.getElementById('labelFontColor');
-        const legendFontSizeInput = document.getElementById('legendFontSize');
-        const legendFontColorInput = document.getElementById('legendFontColor');
-
-        function createPresets(container, inputElement) {
-            container.replaceChildren();
-            themeColors.forEach(color => {
-                const swatch = document.createElement('div');
-                swatch.className = 'color-swatch';
-                swatch.style.backgroundColor = color;
-                swatch.addEventListener('click', () => {
-                    inputElement.value = color;
-                    inputElement.dispatchEvent(new Event('change')); // redraws the chart and updates the HEX field
-                });
-                container.appendChild(swatch);
-            });
-        }
-        createPresets(presets1, val1ColorInput);
-        createPresets(presets2, val2ColorInput);
-        // A theme sets the preset swatches and the colour values: series 1 and 2, label and legend text.
-        window.setChartFont = (family) => { themeFont = family; if (typeof rawData !== 'undefined' && rawData.length) updateChart(); };
-        window.applyChartTheme = (t) => {
-            themeColors = t.presets || t.chart.slice(0, 5);
-            treemapColors = t.chart.slice();
-            themeFg = t.ink;
-            createPresets(presets1, val1ColorInput);
-            createPresets(presets2, val2ColorInput);
-            [[val1ColorInput, t.chart[0]], [val2ColorInput, t.chart[1]], [labelFontColorInput, t.ink], [legendFontColorInput, t.ink]]
-                .forEach(([el, c]) => { el.value = c; el.dispatchEvent(new Event('change')); });
-        };
-
-        fileInput.addEventListener('change', handleFileUpload);
-        
-        const updateTriggers = [
-            chartTypeSelect, xAxisSelect, yAxisSelect, yAxis2Select, 
-            val1ColorInput, val2ColorInput, labelPositionSelect, 
-            dashXAxisCheckbox, gradientCheckbox, labelFontSizeInput, labelFontColorInput, 
-            legendFontSizeInput, legendFontColorInput
-        ];
-        
-        // Colour boxes redraw live while their colour is dragged (scrubbed), at most once a frame.
-        let liveFrame = 0;
-        [val1ColorInput, val2ColorInput, labelFontColorInput, legendFontColorInput].forEach(el => el.addEventListener('input', () => {
-            cancelAnimationFrame(liveFrame); liveFrame = requestAnimationFrame(updateChart);
-        }));
-        updateTriggers.forEach(el => {
-            el.addEventListener('change', () => {
-                if(el === chartTypeSelect) {
-                    const type = chartTypeSelect.value;
-                    const showSecond = (type === 'combo' || type === 'area2');
-                    yAxis2Group.style.display = showSecond ? 'flex' : 'none';
-                    colorGroup2.style.display = showSecond ? 'flex' : 'none';
-                }
-                updateChart();
-            });
-        });
-        
-        exportSvgBtn.addEventListener('click', exportSVG);
-
-        // Status line above the chart; errors in red.
-        const chartStatus = (t, err = false) => { const el = document.getElementById('chartStatus'); el.textContent = t; el.classList.toggle('cx-error', err); };
-        // Rows (one object per row, keyed by the first row's names) from a file or the example: fields, filters, chart.
-        function loadRows(rows, label) {
-            rows = rows.filter(r => Object.values(r).some(v => v !== '' && v != null));
-            if (!rows.length) { chartStatus(`${label}: the first sheet has no rows under its column names.`, true); return false; }
-            rawData = rows; filteredData = [...rawData]; columns = Object.keys(rawData[0]);
-            if (columns.length < 2) { chartStatus(`${label}: a chart needs at least two columns (names and values); this sheet has one.`, true); return false; }
-            [xAxisSelect, yAxisSelect, yAxis2Select].forEach(s => { s.disabled = false; });
-            document.getElementById('chartEmpty').hidden = true; document.getElementById('chart').hidden = false; exportSvgBtn.disabled = false;
-            populateDropdowns(); buildFilters(); updateChart();
-            chartStatus(`${label} · ${rawData.length.toLocaleString()} rows, ${columns.length} columns`);
-            return true;
-        }
-        function handleFileUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            chartStatus(`Opening ${file.name}…`);
-            const reader = new FileReader();
-            reader.onerror = () => chartStatus(`${file.name} could not be read. Try saving it again, then open it once more.`, true);
-            reader.onload = function(e) {
-                try {
-                    const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-                    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-                    if (!worksheet) throw new Error('no sheet');
-                    loadRows(XLSX.utils.sheet_to_json(worksheet), file.name);
-                } catch (err) {
-                    console.error(err);
-                    chartStatus(`${file.name} is not an Excel or CSV file this tool can read. Open an .xlsx, .xls or .csv file.`, true);
-                }
-            };
-            reader.readAsArrayBuffer(file);
-        }
-        // First screen: open a file, or load an example budget to see how it works.
-        document.getElementById('chartOpen').onclick = () => fileInput.click();
-        document.getElementById('chartExample').onclick = () => {
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const budget = [120, 120, 135, 135, 140, 150, 150, 155, 160, 160, 170, 180];
-            const actual = [112, 126, 129, 141, 138, 152, 147, 161, 158, 166, 171, 175];
-            loadRows(months.map((m, i) => ({ Month: m, 'Budget (฿)': budget[i] * 1000, 'Actual (฿)': actual[i] * 1000, Quarter: `Q${Math.floor(i / 3) + 1}` })), 'Example: monthly budget and actual');
-        };
-
-        function populateDropdowns() {
-            xAxisSelect.innerHTML = '';
-            yAxisSelect.innerHTML = '';
-            yAxis2Select.innerHTML = '';
-            
-            columns.forEach(col => {
-                xAxisSelect.add(new Option(col, col));
-                yAxisSelect.add(new Option(col, col));
-                yAxis2Select.add(new Option(col, col));
-            });
-
-            if (columns.length > 1) yAxisSelect.selectedIndex = 1;
-            if (columns.length > 2) yAxis2Select.selectedIndex = 2;
-            else if (columns.length > 1) yAxis2Select.selectedIndex = 1;
-        }
-
-        function buildFilters() {
-            dynamicFiltersContainer.innerHTML = '';
-            filterState = {};
-
-            columns.forEach(col => {
-                let isCalculatable = true;
-                for(let i=0; i < Math.min(rawData.length, 50); i++) {
-                    let val = rawData[i][col];
-                    if (val !== undefined && val !== null && val !== '') {
-                        if (isNaN(Number(val))) {
-                            isCalculatable = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (!isCalculatable) {
-                    const uniqueValues = [...new Set(rawData.map(item => item[col]))].filter(val => val !== undefined && val !== null);
-                    
-                    if (uniqueValues.length > 0 && uniqueValues.length < 100) {
-                        const group = document.createElement('div');
-                        group.className = 'control-group';
-                        
-                        const label = document.createElement('label');
-                        label.textContent = col;
-                        
-                        const cbListContainer = document.createElement('div');
-                        cbListContainer.className = 'cb-list-container';
-                        
-                        uniqueValues.forEach(val => {
-                            const cbLabel = document.createElement('label');
-                            cbLabel.className = 'cb-item';
-                            
-                            const cb = document.createElement('input');
-                            cb.type = 'checkbox';
-                            cb.value = val;
-                            
-                            cb.addEventListener('change', () => {
-                                const checkedBoxes = Array.from(cbListContainer.querySelectorAll('input:checked')).map(el => el.value);
-                                filterState[col] = checkedBoxes;
-                                applyFilters();
-                            });
-                            
-                            cbLabel.appendChild(cb);
-                            cbLabel.appendChild(document.createTextNode(val));
-                            cbListContainer.appendChild(cbLabel);
-                        });
-
-                        group.appendChild(label);
-                        group.appendChild(cbListContainer);
-                        dynamicFiltersContainer.appendChild(group);
-                    }
-                }
-            });
-            
-            if(dynamicFiltersContainer.innerHTML === '') {
-                dynamicFiltersContainer.innerHTML = '<p class="cx-muted">No text columns to filter by (only numbers).</p>';
-            }
-        }
-
-        function applyFilters() {
-            filteredData = rawData.filter(row => {
-                return Object.keys(filterState).every(col => {
-                    const selectedValues = filterState[col];
-                    if (!selectedValues || selectedValues.length === 0) return true; // Show all if none ticked
-                    return selectedValues.includes(String(row[col]));
-                });
-            });
-            updateChart();
-        }
-
-        function aggregateData(data, xCol, yCol, chartType) {
-            const grouped = {};
-            data.forEach(row => {
-                const xVal = row[xCol] || 'Unknown';
-                const yVal = parseFloat(row[yCol]) || 0;
-                if (grouped[xVal] === undefined) grouped[xVal] = 0;
-                grouped[xVal] += yVal;
-            });
-            
-            let sortedKeys = Object.keys(grouped);
-            if (['bar', 'treemap', 'pie', 'donut'].includes(chartType)) {
-                sortedKeys.sort((a, b) => grouped[b] - grouped[a]);
-            } else {
-                // Numbers in order; text (months, weeks, names) keeps the order of the rows in the file, as Excel does.
-                if (sortedKeys.every(k => k.trim() !== '' && !isNaN(k))) sortedKeys.sort((a, b) => parseFloat(a) - parseFloat(b));
-            }
-            
-            return {
-                x: sortedKeys,
-                y: sortedKeys.map(k => grouped[k])
-            };
-        }
-
-        function hexToRgba(hex, alpha) {
-            const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
-            hex = hex.replace(shorthandRegex, (m, r, g, b) => r + r + g + g + b + b);
-            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-            return result ? `rgba(${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}, ${alpha})` : null;
-        }
-
-        function updateChart() {
-            if (rawData.length === 0) return; // nothing opened yet: the first-screen card stays
-            if (filteredData.length === 0) {
-                Plotly.purge('chart'); exportSvgBtn.disabled = true;
-                chartStatus('No rows match the ticked filters. Untick some values to bring rows back.', true);
-                return;
-            }
-            exportSvgBtn.disabled = false;
-            if (document.getElementById('chartStatus').classList.contains('cx-error')) chartStatus(`${filteredData.length.toLocaleString()} of ${rawData.length.toLocaleString()} rows shown`);
-
-            const type = chartTypeSelect.value;
-            const xCol = xAxisSelect.value;
-            const yCol = yAxisSelect.value;
-            const yCol2 = yAxis2Select.value;
-            
-            const v1Color = val1ColorInput.value;
-            const v2Color = val2ColorInput.value;
-            
-            const labelPos = labelPositionSelect.value;
-            const showDash = dashXAxisCheckbox.checked;
-            
-            const lblSize = parseInt(labelFontSizeInput.value);
-            const lblColor = labelFontColorInput.value;
-            const lgndSize = parseInt(legendFontSizeInput.value);
-            const lgndColor = legendFontColorInput.value;
-
-            const aggData1 = aggregateData(filteredData, xCol, yCol, type);
-            let traces = [];
-
-            const textFontConfig = {
-                family: themeFont,
-                size: lblSize,
-                color: lblColor
-            };
-
-            let textArray = labelPos !== 'none' ? aggData1.y.map(val => val.toLocaleString()) : null;
-            let scatterMode = labelPos !== 'none' ? 'lines+markers+text' : 'lines+markers';
-            let scatterLabelPos = labelPos === 'inside' ? 'bottom center' : 'top center';
-
-            if (type === 'treemap') {
-                traces.push({
-                    labels: aggData1.x, parents: Array(aggData1.x.length).fill(""), values: aggData1.y,
-                    type: 'treemap', textinfo: labelPos === 'none' ? 'none' : (labelPos === 'outside' ? 'label+value' : 'label'),
-                    textfont: textFontConfig, tiling: { pad: 3 },
-                    marker: { colors: treemapColors, line: { width: 2, color: '#ffffff' } }
-                });
-            }
-            else if (type === 'bar') {
-                traces.push({
-                    x: aggData1.x, y: aggData1.y, type: 'bar',
-                    text: textArray, textposition: labelPos === 'none' ? 'none' : (labelPos === 'inside' ? 'inside' : 'outside'),
-                    textfont: textFontConfig, 
-                    marker: { color: v1Color },
-                    cliponaxis: false
-                });
-            } 
-            else if (type === 'line' || type === 'scatter') {
-                traces.push({
-                    x: aggData1.x, y: aggData1.y, type: 'scatter',
-                    mode: type === 'line' ? scatterMode : (labelPos !== 'none' ? 'markers+text' : 'markers'),
-                    text: textArray, textposition: scatterLabelPos, textfont: textFontConfig,
-                    marker: { color: v1Color, size: 8 }, 
-                    line: { color: v1Color, width: 3 },
-                    cliponaxis: false
-                });
-            }
-            else if (type === 'area') {
-                traces.push({
-                    x: aggData1.x, y: aggData1.y, type: 'scatter', mode: scatterMode, fill: 'tozeroy',
-                    text: textArray, textposition: scatterLabelPos, textfont: textFontConfig,
-                    line: { color: v1Color, width: 3 }, 
-                    fillcolor: hexToRgba(v1Color, 0.3), 
-                    marker: { color: v1Color, size: 6 },
-                    cliponaxis: false
-                });
-            }
-            else if (type === 'area2') {
-                const aggData2 = aggregateData(filteredData, xCol, yCol2, type);
-                let textArray2 = labelPos !== 'none' ? aggData2.y.map(val => val.toLocaleString()) : null;
-
-                traces.push({
-                    x: aggData1.x, y: aggData1.y, type: 'scatter', mode: scatterMode, fill: 'tozeroy', name: yCol,
-                    text: textArray, textposition: scatterLabelPos, textfont: textFontConfig,
-                    line: { color: v1Color, width: 2 }, 
-                    fillcolor: hexToRgba(v1Color, 0.3), 
-                    marker: { color: v1Color, size: 6 },
-                    cliponaxis: false
-                });
-                
-                traces.push({
-                    x: aggData2.x, y: aggData2.y, type: 'scatter', mode: scatterMode, fill: 'tozeroy', name: yCol2,
-                    text: textArray2, textposition: scatterLabelPos, textfont: textFontConfig,
-                    line: { color: v2Color, width: 2 }, 
-                    fillcolor: hexToRgba(v2Color, 0.3), 
-                    marker: { color: v2Color, size: 6 },
-                    cliponaxis: false
-                });
-            }
-            else if (type === 'combo') {
-                const aggData2 = aggregateData(filteredData, xCol, yCol2, type);
-                let textArray2 = labelPos !== 'none' ? aggData2.y.map(val => val.toLocaleString()) : null;
-                
-                traces.push({
-                    x: aggData1.x, y: aggData1.y, type: 'scatter', mode: scatterMode, fill: 'tozeroy', name: yCol + ' (Area)',
-                    text: textArray, textposition: scatterLabelPos, textfont: textFontConfig,
-                    line: { color: v1Color, width: 2 }, 
-                    fillcolor: hexToRgba(v1Color, 0.3), 
-                    marker: { color: v1Color, size: 6 },
-                    cliponaxis: false
-                });
-                
-                traces.push({
-                    x: aggData2.x, y: aggData2.y, type: 'scatter', mode: scatterMode, name: yCol2 + ' (Line)',
-                    text: textArray2, textposition: scatterLabelPos, textfont: textFontConfig,
-                    line: { color: v2Color, width: 3 }, 
-                    marker: { color: v2Color, size: 6 },
-                    cliponaxis: false
-                });
-            }
-            else if (type === 'pie' || type === 'donut') {
-                traces.push({
-                    labels: aggData1.x, values: aggData1.y, type: 'pie', hole: type === 'donut' ? 0.5 : 0,
-                    textinfo: labelPos === 'none' ? 'none' : (labelPos === 'inside' ? 'label+percent' : 'label+percent+value'),
-                    textposition: labelPos === 'none' ? 'none' : (labelPos === 'inside' ? 'inside' : 'outside'),
-                    textfont: textFontConfig, marker: { colors: themeColors, line: {color: '#ffffff', width: 2} }
-                });
-            }
-
-            const layout = {
-                font: { family: themeFont, color: themeFg },
-                paper_bgcolor: '#ffffff',
-                plot_bgcolor: themeBg,
-                xaxis: { 
-                    title: xCol, 
-                    gridcolor: '#cbd5e1',
-                    zerolinecolor: '#94a3b8',
-                    griddash: showDash ? 'dash' : 'solid',
-                    gridwidth: showDash ? 2 : 1,
-                    layer: 'above traces' 
-                },
-                yaxis: { 
-                    title: (type === 'combo' || type === 'area2') ? `${yCol} / ${yCol2}` : yCol, 
-                    gridcolor: '#e2e8f0',
-                    zerolinecolor: '#cbd5e1',
-                    layer: 'above traces'
-                },
-                margin: { t: 60, l: 70, r: 80, b: 80 }, 
-                colorway: themeColors,
-                hovermode: 'closest',
-                legend: {
-                    font: { family: themeFont, size: lgndSize, color: lgndColor },
-                    bgcolor: 'rgba(255,255,255,0.8)'
-                }
-            };
-
-            const gd = document.getElementById('chart');
-            Plotly.newPlot(gd, traces, layout, {responsive: true, displayModeBar: false}).then(() => {
-                // Gradient fill (js/gradient.js): Plotly redraws on resize, so it is applied again after every draw.
-                gd.removeAllListeners?.('plotly_afterplot');
-                const paint = () => { if (gradientCheckbox.checked) window.chartGradient?.(gd.querySelector('.main-svg')); };
-                gd.on('plotly_afterplot', paint); paint();
-            });
-        }
-
-        async function exportSVG() {
-            const opts = { format: 'svg', width: 1000, height: 700, filename: 'analytics_chart_export' };
-            if (!gradientCheckbox.checked || !window.chartGradient) return Plotly.downloadImage('chart', opts);
-            // Plotly draws the export afresh, so the gradient goes into the exported SVG before it is saved.
-            const url = await Plotly.toImage('chart', opts);
-            const doc = new DOMParser().parseFromString(decodeURIComponent(url.slice(url.indexOf(',') + 1)), 'image/svg+xml');
-            window.chartGradient(doc.documentElement);
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' }));
-            a.download = opts.filename + '.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        }
-
-        // Tool 2 (Excel to Word table): js/word-table.js
+        // Tool 1 (Chart from Excel): js/chart.js. Tool 2 (Excel to Word table): js/word-table.js
     </script>
 
     <!-- TOOL 3-5 LOGIC: PDF EDITING (editor module from TUSUFinanceFeedback), EXCEL and WORD EDITING (prototypes) -->
     <script type="module">
-        import { openPdfEditor, MAX_BYTES, WARN_BYTES } from './js/pdf-markup.js';
-        import { openXlsxEditor } from './js/xlsx-edit.js';
-        import { openDocxEditor } from './js/docx-edit.js';
-        import { pairHex } from './js/hex-color.js';
-        import { actionMenu, helpPop, noticeBox, toast } from './js/view-tools.js';
+        // Shared and small: loaded with the page. Each tool's own code loads the first time the tool is shown (TOOLS below).
+        import { actionMenu, askBox, fileOk, helpPop, noticeBox, notOurs, toast, openCard, progress, findingsPanel, iconBtn, BI } from './js/view-tools.js';
         import { markSaved } from './js/ribbon.js';
-        import { openMd } from './js/md-edit.js';
-        import { openPdfMerge } from './js/pdf-merge.js';
-        import { openBatchRename } from './js/batch-rename.js';
-        import { pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts } from './js/pdf-text.js';
-        import { FACES, siteFont } from './js/pdf-realtext.js';
-        import { ocrPage } from './js/pdf-ocr.js';
-        import { openGantt } from './js/gantt.js';
-        import { openWordTable } from './js/word-table.js';
-        import { gradientize } from './js/gradient.js';
-        window.chartGradient = gradientize;
-        import { viewControls, currentTheme, CHART_FONTS, fontStack } from './js/themes.js';
-        // Chart font for Chart from Excel: kept in this browser; its faces load before the chart redraws.
-        {
-            const sel = document.getElementById('chartFont');
-            sel.innerHTML = CHART_FONTS.map((f) => `<option>${f}</option>`).join('');
-            let saved = null; try { saved = localStorage.getItem('chart-font'); } catch { /* storage off */ }
-            if (CHART_FONTS.includes(saved)) sel.value = saved;
-            const apply = async () => {
-                await Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 14px "${sel.value}"`).catch(() => {})));
-                window.setChartFont(fontStack(sel.value));
-            };
-            sel.addEventListener('change', () => { try { localStorage.setItem('chart-font', sel.value); } catch { /* not kept */ } apply(); });
-            apply();
-        }
+        import { viewControls } from './js/themes.js';
+        import { jszip, xlsx } from './js/libs.js';
+        import { openPalette } from './js/palette.js'; // small; loaded with the page so Ctrl/⌘+K opens at once and no typed letter is lost
         viewControls(document.getElementById('modePick'), document.getElementById('chartPick'), document.getElementById('wholeSite'));
-        // The chart tool takes the theme's colour values now and whenever the theme changes.
-        window.applyChartTheme(currentTheme());
-        addEventListener('site-theme', (e) => window.applyChartTheme(e.detail));
-        // Every chart colour box also takes a HEX code.
-        document.querySelectorAll('#svgTool input[type="color"]').forEach(pairHex);
+        // The folded "Appearance and colours" row shows the chart colours in use (a copy of the picker's own strip).
+        const lookNow = () => { const n = document.querySelector('#chartPick .chart-now'); if (n) document.getElementById('lookNow').innerHTML = n.innerHTML; };
+        lookNow(); addEventListener('site-theme', () => requestAnimationFrame(lookNow));
+        // The PDF editor's parts, set when it starts (TOOLS.pdfTool).
+        let openPdfEditor, MAX_BYTES, WARN_BYTES, pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts, siteFont, SITE_FONTS;
 
         const $ = (id) => document.getElementById(id);
         const status = (t) => { $('pdfStatus').textContent = t; const fs = document.querySelector('#pdfEditor .mk-full'); if (fs && t) toast(fs, t); }; // in full screen the status line is hidden
@@ -1254,8 +821,11 @@
 
         $('pdfFileInput').onchange = async (e) => {
             const f = e.target.files[0]; e.target.value = '';
+            const at = pendingAt.pdf; pendingAt.pdf = null; // a page to show (Find in files)
             if (!f) return;
-            if (editor?.isDirty() && !confirm('You have unsaved marks. Open another file anyway?')) return;
+            if (!fileOk(f, CARDS.pdf.accept)) { const m = notOurs(f, CARDS.pdf.what); if (editor) status(m); else backToCard('pdf', m); return; }
+            try { await startTool('pdfTool'); } catch { status('The PDF editor could not be loaded. Check the internet connection, then open the file again.'); return; }
+            if (editor?.isDirty() && !await askBox('Marks not saved', 'This PDF has marks that are not downloaded or saved as a draft. Open another file anyway?', { ok: 'Open the file' })) return;
             const bytes = await f.arrayBuffer();
             fileName = f.name; draftKey = `markup-draft:${f.name}:${bytes.byteLength}`; pdfLocked = isLocked(bytes);
             let draft = null;
@@ -1263,24 +833,35 @@
             status(`Opening ${f.name} (${mb(bytes.byteLength)})…`);
             try {
                 editor = await openPdfEditor($('pdfEditor'), { bytes, name: f.name, draft, onStatus: status });
-                status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
-                barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: PDF_FORMATS, tips: TIPS.pdf });
+                const nf = editor.formFields; // a form: its fields are filled in on the page
+                const { calc = 0, sign = 0 } = editor.formLeftOut || {}; // not filled here: say so
+                const formNote = nf ? ` · a form with ${nf} field${nf > 1 ? 's' : ''}: fill ${nf > 1 ? 'them' : 'it'} in on the page with the Select tool`
+                    + (calc ? ` · ${calc} field${calc > 1 ? 's add' : ' adds'} up by ${calc > 1 ? 'themselves' : 'itself'} in Acrobat, not here: check the total${calc > 1 ? 's' : ''} there` : '')
+                    + (sign ? ` · ${sign} signature field${sign > 1 ? 's are' : ' is'} not filled here: use Stamp and sign` : '') : '';
+                status(`${f.name} · ${mb(bytes.byteLength)}${draft ? ' · draft restored' : ''}${formNote}${bytes.byteLength > WARN_BYTES ? ' · a large file: on iPad save a draft often, and saving may take a while' : ''}`);
+                barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: nf ? [PDF_FORMATS[0], PDF_FLAT, ...PDF_FORMATS.slice(1)] : PDF_FORMATS, tips: TIPS.pdf });
+                addCheckButton();
+                if (at?.page) editor.goTo(at.page, at.find); // the match is marked on the page for a moment
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
                 else fontCaution(editor.doc, f.name).catch((err) => console.warn('font check', err));
-            } catch (err) { editor = null; status(err.message); console.error(err); }
+            } catch (err) {
+                editor = null; console.warn(err);
+                // pdf.js's own words ("Invalid PDF structure.") mean nothing to the reader: say what to do instead
+                const m = /password/i.test(err.name + err.message) ? `${f.name} needs a password to open. Open it in Acrobat with the password, save a copy without one, and open that.`
+                    : `${f.name} could not be opened: it is not a PDF, or it is damaged. Try another copy, or open it in the tool for its type from Start.`;
+                backToCard('pdf', m); status(m);
+            }
         };
 
         // Caution when the PDF uses fonts this site does not have (js/pdf-realtext.js FACES): the page still shows them
         // as drawn, but text added here, and text written into the PDF, uses the nearest font the site has.
-        const fontKey = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const SITE_FONTS = new Set(Object.keys(FACES).map(fontKey));
-        const nearestFont = siteFont; // the same choice Edit text makes
+        const fontKey = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, ''); // SITE_FONTS is set from FACES when the editor starts
         async function fontCaution(doc, name) {
             const fonts = await pdfFonts(doc); const missing = fonts.filter((n) => !SITE_FONTS.has(fontKey(n)));
             if (!missing.length || editor?.doc !== doc) return;
             const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
             // every font found, so the ones the site has are seen too (TH Sarabun New ✓, Aptos: nearest Arial)
-            const row = (n) => (missing.includes(n) ? `<li><b>${esc(n)}</b>: not on this site; the nearest here is ${nearestFont(n)}</li>` : `<li><b>${esc(n)}</b>: on this site ✓</li>`);
+            const row = (n) => (missing.includes(n) ? `<li><b>${esc(n)}</b>: not on this site; the nearest here is ${siteFont(n)}</li>` : `<li><b>${esc(n)}</b>: on this site ✓</li>`);
             await noticeBox(missing.length > 1 ? `${missing.length} fonts in this PDF are not on the site` : `${missing[0]} is not on the site`,
                 `<p>Fonts in ${esc(name)}${doc.numPages > 5 ? ' (first 5 pages)' : ''}:</p><ul>${[...missing, ...fonts.filter((n) => !missing.includes(n))].map(row).join('')}</ul>`
                 + '<p>The pages still show the original fonts. Text you add or edit uses a font from the Font list, so where a font is missing it may look different from the text around it. Word downloads keep the font names; Word uses them if they are on the computer.</p>',
@@ -1288,28 +869,49 @@
         }
 
         function pdfDraft() {
-            try { localStorage.setItem(draftKey, JSON.stringify(editor.marks())); editor.clean(); status(`Draft saved on this device (${editor.marks().length} marks)`); return true; }
+            try {
+                localStorage.setItem(draftKey, JSON.stringify(editor.marks())); editor.clean();
+                // When it was saved, for the start page's Recent drafts (the marks themselves carry no date).
+                try { const t = JSON.parse(localStorage.getItem('markup-draft-times') || '{}'); t[draftKey] = Date.now(); localStorage.setItem('markup-draft-times', JSON.stringify(t)); } catch { /* the draft is saved; only its date is not */ } status(`Draft saved on this device (${editor.marks().length} marks)`); return true; }
             catch (err) { status(`Could not save the draft: ${err.message}`); return false; }
         }
 
         // Download as: the marked PDF, or the PDF's text (js/pdf-text.js) as Markdown or Word, or opened in the
         // Markdown editor. The text comes from what the PDF holds, not from the marks.
         const PDF_FORMATS = [['pdf', 'Marked PDF (.pdf)', 'The PDF with your marks'], ['docx', 'Word (.docx)', 'The text with headings, lists and tables'],
-            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download']];
+            ['md', 'Markdown (.md)', 'The text: headings, lists and tables'], ['xlsx', 'Excel (.xlsx)', 'The tables, one sheet each, figures as numbers'], ['mdedit', 'Open in Markdown editor', 'Check and edit the text, then download'], ['docxedit', 'Open in Word editor', 'The text as a Word file, to edit before downloading'], ['xlsxedit', 'Open in Excel editor', 'The tables as a workbook, to check and edit'],
+            ['check', 'Check numbers…', 'Add up the totals again and compare amounts in words with their figures (also the button beside Download)']];
+        // A form PDF: the answers can also be made part of the page, so they can no longer be changed (flattened).
+        const PDF_FLAT = ['pdfflat', 'Filled form, flattened (.pdf)', 'The answers become part of the page and can no longer be changed'];
         const range = (ns) => ns.reduce((out, n) => { const r = out.at(-1); if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); return out; }, []).map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
-        async function pdfText(fmt) {
-            const base = fileName.replace(/\.pdf$/i, '');
+        // The PDF's text as blocks (js/pdf-text.js), read once per opened file: marks do not change it, so Download as and
+        // the Number check share it. Returns { r, notes }.
+        const textRead = new WeakMap();
+        async function readPdf(stopped = 'Stopped. Nothing was downloaded.') {
+            const doc = editor.doc; if (textRead.has(doc)) return textRead.get(doc);
             // Pages with damaged Thai are first read with the exact text the PDF keeps for it (ActualText, read with
             // pdf-lib, which the editor has loaded); scanned pages and pages still damaged are read by OCR (models load
             // the first time, about 4 MB).
             let ocrFixed = 0; const ocrCheck = [];
-            const r = await pdfToBlocks(editor.doc, {
-                PDFLib: window.PDFLib,
-                onPage: (n, all) => status(`Reading the text of page ${n} of ${all}…`),
-                ocr: async (page) => { const it = await ocrPage(page, status); ocrFixed += it.fixed || 0; (it.check || []).forEach(([w, s]) => ocrCheck.push(`${w}${s ? ` (${s}?)` : ''} p.${page.pageNumber}`)); return it; },
-                onOcr: (k, all, n) => status(`Reading page ${n} with OCR (${k} of ${all})…`),
-            });
-            const text = blocksToMd(r.blocks);
+            // Progress with Cancel (js/view-tools.js progress), floating at the foot of the editor box, so it takes no
+            // room from the page and shows in full screen too (antislop audit 003 #1, #2). Cancel stops before the next page.
+            const mk = document.querySelector('#pdfEditor .mk') || $('pdfEditor');
+            let ph = mk.querySelector(':scope > .vt-prog-float'); if (!ph) { ph = document.createElement('div'); ph.className = 'vt-prog-float'; mk.append(ph); }
+            const bar = progress(ph, { label: 'Reading the PDF\'s text', onCancel: () => status(stopped) });
+            let at = [0, 0];
+            const say = (t, n = at[0], all = at[1]) => { at = [n, all]; bar.set(n, all, t); };
+            const stop = () => { if (bar.signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
+            status('');
+            let r;
+            try {
+                r = await pdfToBlocks(editor.doc, {
+                    PDFLib: window.PDFLib,
+                    onPage: (n, all) => { stop(); say(`Reading the text of page ${n} of ${all}…`, n - 1, all); },
+                    ocr: async (page) => { stop(); const { ocrPage } = await import('./js/pdf-ocr.js'); const it = await ocrPage(page, (t) => say(t)); stop(); ocrFixed += it.fixed || 0; (it.check || []).forEach(([w, s]) => ocrCheck.push(`${w}${s ? ` (${s}?)` : ''} p.${page.pageNumber}`)); return it; },
+                    onOcr: (k, all, n) => { stop(); say(`Reading page ${n} with OCR (${k} of ${all})…`, k - 1, all); },
+                });
+                stop();
+            } finally { bar.done(); }
             const notes = [];
             if (r.repaired.length) notes.push(`Thai on page${r.repaired.length > 1 ? 's' : ''} ${range(r.repaired)} put right from the text the PDF keeps for it (exact, not OCR)`);
             if (r.ocred.length) notes.push(`page${r.ocred.length > 1 ? 's' : ''} ${range(r.ocred)} ${r.ocred.length > 1 ? 'were' : 'was'} read by OCR (${r.scanned.length ? 'scanned' : ''}${r.scanned.length && r.damaged.length ? ' or ' : ''}${r.damaged.length ? 'Thai text in the PDF damaged' : ''}): check names and figures there`);
@@ -1320,44 +922,123 @@
             }
             if (ocrFixed) notes.push(`OCR words put right from the Thai word list: ${ocrFixed}`);
             if (ocrCheck.length) notes.push(`OCR words to check: ${ocrCheck.slice(0, 8).join(', ')}${ocrCheck.length > 8 ? ` and ${ocrCheck.length - 8} more` : ''}`);
+            const out = { r, notes }; textRead.set(doc, out); return out;
+        }
+        // A table block's cells as text, row by row.
+        const cellRows = (b) => b.rows.map((row) => row.map((runs) => (runs || []).map((x) => x.t).join('').replace(/[ \t]+/g, ' ').trim()));
+        async function pdfText(fmt) {
+            const base = fileName.replace(/\.pdf$/i, '');
+            const { r, notes } = await readPdf();
+            const text = blocksToMd(r.blocks);
             if (!r.blocks.length) { status(`No text found in ${fileName}${notes.length ? `: ${notes.join('; ')}` : ''}.`); return; }
             const tables = r.blocks.filter((b) => b.type === 'table').length;
             const done = `${r.pages} page${r.pages > 1 ? 's' : ''}${tables ? `, ${tables} table${tables > 1 ? 's' : ''}` : ''}`;
             const tail = notes.length ? `. Note: ${notes.join('; ')}.` : '';
-            if (fmt === 'docx') {
+            if (fmt === 'docx' || fmt === 'docxedit') {
                 const out = await blocksToDocx(r.blocks, { JSZip: await zipLib(), font: r.font, size: r.size, page: r.page, title: base });
+                if (fmt === 'docxedit') { await openIn('docx', new File([out], `${base}.docx`, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); return; }
                 download(out, `${base}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
                 status(`${base}.docx downloaded (${done}${r.font ? `, font ${r.font}` : ''})${tail}`); return;
             }
-            if (fmt === 'mdedit') { if (md.open(`${base}.md`, text, `${base}.md from the PDF (${done})${tail}`)) { switchTab('mdTool', document.querySelector('[aria-controls="mdTool"]')); status(`Opened in the Markdown editor (${done})${tail}`); } return; }
+            if (fmt === 'xlsx' || fmt === 'xlsxedit') { // js/tables-xlsx.js: one sheet per table, named by its page ("p3 table 1")
+                const tbs = r.blocks.filter((b) => b.type === 'table');
+                if (!tbs.length) { status(`No tables found in ${fileName}${tail}`); return; }
+                const [XLSX, { tablesToXlsx }] = await Promise.all([xlsx(), import('./js/tables-xlsx.js')]);
+                const per = {};
+                const out = tablesToXlsx(XLSX, tbs.map((b) => { per[b.pg] = (per[b.pg] || 0) + 1; return { name: `p${b.pg} table ${per[b.pg]}`, rows: cellRows(b) }; }));
+                if (fmt === 'xlsxedit') { await openIn('xlsx', new File([out], `${base} (tables).xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); return; }
+                download(out, `${base} (tables).xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                status(`${base} (tables).xlsx downloaded (${tbs.length} table${tbs.length > 1 ? 's' : ''}, one sheet each)${tail}`); return;
+            }
+            if (fmt === 'mdedit') { if (await (await startTool('mdTool')).open(`${base}.md`, text, `${base}.md from the PDF (${done})${tail}`)) { switchTab('mdTool', document.querySelector('[aria-controls="mdTool"]')); status(`Opened in the Markdown editor (${done})${tail}`); } return; }
             download(new TextEncoder().encode(text), `${base}.md`, 'text/markdown;charset=utf-8');
             status(`${base}.md downloaded (${done})${tail}`);
         }
 
         let pdfBusy = false;
         async function pdfDownload(fmt = 'pdf') {
+            if (fmt === 'check') { const b = document.querySelector('#mk-check'); if (b && b.getAttribute('aria-expanded') !== 'true') numberCheck(b); return; } // listed in the menu too: iPad has no tooltips
             if (pdfBusy) return; pdfBusy = true;
-            if (fmt !== 'pdf') {
-                try { await pdfText(fmt); } catch (err) { status(`Could not read the text: ${err.message}`); console.error(err); }
+            if (fmt !== 'pdf' && fmt !== 'pdfflat') {
+                try { await pdfText(fmt); } catch (err) { if (err?.name === 'AbortError') status('Stopped. Nothing was downloaded.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } }
                 finally { pdfBusy = false; }
                 return;
             }
             if (pdfLocked) { pdfBusy = false; status('This PDF is locked by its author, so a marked copy cannot be downloaded.'); lockedNotice(fileName); return; }
-            status('Writing the marked PDF…');
+            const flat = fmt === 'pdfflat';
+            status(flat ? 'Writing the filled form…' : 'Writing the marked PDF…');
             try {
-                const out = await editor.exportPdf();
+                const out = await editor.exportPdf({ flatten: flat });
                 if (out.byteLength > MAX_BYTES) { status(`Marked PDF is ${mb(out.byteLength)}: over the ${MAX_BYTES / 1048576} MB limit`); return; }
-                download(out, fileName.replace(/\.pdf$/i, '') + ' (marked).pdf', 'application/pdf');
+                download(out, fileName.replace(/\.pdf$/i, '') + (flat ? ' (filled).pdf' : ' (marked).pdf'), 'application/pdf');
                 const notes = editor.notes(); // e.g. a font that is not on this computer
-                status(`Marked PDF downloaded (${mb(out.byteLength)})${notes.length ? `. ${notes.join('; ')}.` : ''}`);
+                status(`${flat ? 'Filled form (flattened)' : 'Marked PDF'} downloaded (${mb(out.byteLength)})${notes.length ? `. ${notes.join('; ')}.` : ''}`);
             } catch (err) { status(err.message); console.error(err); }
             finally { pdfBusy = false; }
+        }
+
+        // Number check (js/number-check.js): a panel at the right of the PDF editor. Totals in each table are added up
+        // again, amounts in Thai words are compared with their figures, and every figure can be copied, page by page.
+        // A finding scrolls to its page. Opened by the "Check numbers" button beside Download.
+        const CHECK_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M4 12h6M4 18h9"/><path d="m14 15 2.5 2.5L21 12"/><path d="M17 4v5M14.5 6.5h5"/></svg>';
+        const fig = (n) => n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const short = (t, n = 48) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+        function addCheckButton() {
+            const mk = document.querySelector('#pdfEditor .mk'); const help = mk?.querySelector('#mk-help');
+            if (!help || mk.querySelector('#mk-check')) return;
+            help.insertAdjacentHTML('beforebegin', iconBtn('mk-check', 'Check numbers: totals and amounts in words', CHECK_IC));
+            const b = mk.querySelector('#mk-check'); b.setAttribute('aria-expanded', 'false'); b.onclick = () => numberCheck(b);
+        }
+        async function numberCheck(btn) {
+            const mk = document.querySelector('#pdfEditor .mk'); if (!mk || !editor) return;
+            let side = mk.querySelector(':scope > .vt-side');
+            if (side && !side.hidden) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+            if (pdfBusy) return;
+            const close = () => { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
+            if (!side) {
+                side = document.createElement('aside'); side.className = 'vt-side'; side.id = 'mk-numcheck'; side.setAttribute('aria-label', 'Number check');
+                side.innerHTML = '<div class="vt-side-body"></div>';
+                mk.append(side); btn.setAttribute('aria-controls', side.id);
+                side.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+            }
+            side.style.top = `${Math.max(8, (mk.querySelector('.mk-bar')?.getBoundingClientRect().bottom || 0) - mk.getBoundingClientRect().top + 8)}px`;
+            side.hidden = false; btn.setAttribute('aria-expanded', 'true');
+            const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'vt-side-btn'; copy.disabled = true; copy.textContent = 'Copy every figure';
+            // the title first, Close beside it; Copy every figure under the note
+            const panel = findingsPanel(side.querySelector('.vt-side-body'), { title: 'Number check', empty: 'Every total adds up, and every amount in words matches its figure.', onPick: (it) => editor.goTo(it.page), onClose: close, closeLabel: 'Close the number check', actions: [copy] });
+            pdfBusy = true; let res;
+            try { res = await readPdf('Stopped. Nothing was checked.'); }
+            catch (err) { side.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (err?.name === 'AbortError') status('Stopped. Nothing was checked.'); else { status(`Could not read the text: ${err.message}`); console.error(err); } return; }
+            finally { pdfBusy = false; }
+            const { r } = res;
+            const { checkTable, checkWords, figureList } = await import('./js/number-check.js');
+            const ocr = new Set(r.ocred); const byOcr = (n) => (ocr.has(n) ? ' · read by OCR, check by eye' : '');
+            const items = []; const per = {};
+            const tbs = r.blocks.filter((b) => b.type === 'table');
+            tbs.forEach((b) => {
+                per[b.pg] = (per[b.pg] || 0) + 1; const k = per[b.pg];
+                checkTable(cellRows(b)).forEach((f) => items.push({ kind: f.rounding ? 'warn' : 'error', group: `Page ${b.pg}`, page: b.pg,
+                    text: `${f.label ? `“${short(f.label)}”` : `Row ${f.r + 1}`}: ${fig(f.written)}, but the figures ${f.dir === 'col' ? 'above' : 'to its left'} add up to ${fig(f.expected)}`,
+                    detail: `Table ${k}, ${f.dir === 'col' ? `column ${f.c + 1}` : `row ${f.r + 1}`} · difference ${fig(f.diff)}${f.rounding ? ' · may be rounding' : ''}${byOcr(b.pg)}` }));
+            });
+            r.texts.forEach((t, i) => checkWords(t).forEach((w) => items.push({ kind: w.value == null ? 'warn' : 'error', group: `Page ${i + 1}`, page: i + 1,
+                text: w.value == null ? `${w.figure}: the amount in words could not be read as a number` : `${w.figure} in figures, but ${fig(w.value)} in words`,
+                detail: `${short(w.words, 70)}${byOcr(i + 1)}` })));
+            r.ocred.forEach((n) => items.push({ kind: 'info', group: `Page ${n}`, page: n, text: 'Read by OCR: check the figures by eye', detail: 'This page is a picture, or its Thai text is damaged, so its figures were read from the picture and a digit can be misread.' }));
+            items.sort((a, b) => a.page - b.page);
+            const figs = r.texts.flatMap((t, i) => figureList(t).map((f) => `${i + 1}\t${f}`));
+            panel.set(items, tbs.length ? `${tbs.length} table${tbs.length > 1 ? 's' : ''} on ${r.pages} page${r.pages > 1 ? 's' : ''} checked.` : `No tables found on ${r.pages} page${r.pages > 1 ? 's' : ''}; amounts in words were checked.`);
+            copy.textContent = `Copy every figure (${figs.length.toLocaleString()})`; copy.disabled = !figs.length;
+            copy.onclick = async () => {
+                try { await navigator.clipboard.writeText(`Page\tFigure\n${figs.join('\n')}`); status(`${figs.length.toLocaleString()} figures copied, one per line with its page number. Paste them into Excel.`); }
+                catch { status('The figures could not be copied: this browser did not allow it.'); }
+            };
         }
 
         // An editor's file actions, wherever they sit: the File tab (Open…, Save draft, Download) and the quick icons
         // beside zoom (which also work in full screen). `more` lists download formats, shown as a menu. A saved
         // draft shows its time beside Save draft.
-        const TIPS = {pdf: "<ul><li>Tools: <b>Edit text</b> (click a paragraph of the PDF and type over it; the old words are removed from the downloaded PDF, so search finds only the new text), text box, highlight text, draw, line, arrow, rectangle. Hold <kbd>Shift</kbd> for straight lines and squares.</li><li>Select a mark to move it, change its width or colour, or delete it.</li><li>In a text box: <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> highlight; <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜.</li><li>Zoom with <kbd>Ctrl</kbd> + mouse wheel, a pinch, or − / +. Undo <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li><li><b>Download as</b> gives the marked PDF, or the PDF's own text as Word (.docx) or Markdown, with headings, lists and tables. <b>Open in Markdown editor</b> lets you check and edit it first. Scanned pages, and pages whose Thai is damaged inside the PDF, are read by OCR on this device (the Thai OCR models, about 20 MB, load the first time).</li><li>Files up to 100 MB (over 12 MB can be slow on iPad: save a draft often). Drafts stay on this device; the original file is never changed.</li></ul>", xlsx: "<ul><li>Click a cell and type; <kbd>F2</kbd> or a double-click edits it. <kbd>Enter</kbd> / <kbd>Tab</kbd> / arrows move, <kbd>Esc</kbd> cancels.</li><li>Drag or <kbd>Shift</kbd>+click to select a range; <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> work with Excel and Google Sheets.</li><li>Drag the small square at the corner to fill a series. The Name Box jumps to an address such as B12.</li><li>Formulas calculate live; Formulas tab lists the functions. Sheets are tabs at the bottom.</li><li>Download as gives the workbook, or this sheet as CSV UTF-8, TSV, Unicode text, JSON or HTML. Charts, images and pivot tables are not kept.</li></ul>", docx: "<ul><li>Edit the page as in Word. <kbd>Enter</kbd> starts a paragraph, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break; in a list <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level.</li><li><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>; <kbd>Ctrl</kbd>+<kbd>F</kbd> find, <kbd>Ctrl</kbd>+<kbd>H</kbd> replace.</li><li>Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser.</li><li>Insert draws text boxes, lines, arrows, rectangles and pen strokes, saved as Word drawings.</li><li>The document is shown in pages. Double-click a header or footer (or Insert &gt; Header &amp; footer) to type in it; <kbd>Esc</kbd> goes back to the text.</li><li>Insert &gt; Page numbers: format (1, i, I, a, ๑…), text before, the total, the first number, and the page to start and stop on. Word works the numbers out when it opens the file.</li></ul>"};
+        const TIPS = {pdf: "<ul><li>Tools: <b>Edit text</b> (click a paragraph of the PDF and type over it; the old words are removed from the downloaded PDF, so search finds only the new text), text box, highlight text, draw, line, arrow, rectangle. Hold <kbd>Shift</kbd> for straight lines and squares.</li><li>Select a mark to move it, change its width or colour, or delete it.</li><li>In a text box: <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> highlight; <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜.</li><li>Zoom with <kbd>Ctrl</kbd> + mouse wheel, a pinch, or − / +. Undo <kbd>Ctrl</kbd>+<kbd>Z</kbd>, redo <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li><li><b>Download as</b> gives the marked PDF, or the PDF's own text as Word (.docx) or Markdown, with headings, lists and tables, or its tables as Excel (.xlsx), one sheet each. <b>Open in Markdown editor</b> lets you check and edit it first. Scanned pages, and pages whose Thai is damaged inside the PDF, are read by OCR on this device (the Thai OCR models, about 20 MB, load the first time).</li><li><b>Check numbers</b> adds up every total in the tables again and compares amounts in Thai words with their figures; click a finding to go to its page.</li><li>Files up to 100 MB (over 12 MB can be slow on iPad: save a draft often). Drafts stay on this device; the original file is never changed.</li></ul>", xlsx: "<ul><li>Click a cell and type; <kbd>F2</kbd> or a double-click edits it. <kbd>Enter</kbd> / <kbd>Tab</kbd> / arrows move, <kbd>Esc</kbd> cancels.</li><li>Drag or <kbd>Shift</kbd>+click to select a range; <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> work with Excel and Google Sheets.</li><li>Drag the small square at the corner to fill a series. The Name Box jumps to an address such as B12.</li><li>Formulas calculate live; Formulas tab lists the functions. Sheets are tabs at the bottom.</li><li><b>Formulas</b> tab &gt; <b>Check</b> checks the workbook: formula errors, numbers stored as text, formulas out of line, SUM ranges one cell short, hidden rows and sheets. <b>Show formulas</b> and <b>Trace</b> sit beside it. Find a tool (<kbd>Ctrl</kbd>+<kbd>K</kbd>) also has Check the workbook.</li><li>Download as gives the workbook, or this sheet as CSV UTF-8, TSV, Unicode text, JSON or HTML. Charts, images and pivot tables are not kept.</li></ul>", docx: "<ul><li>Edit the page as in Word. <kbd>Enter</kbd> starts a paragraph, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break; in a list <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level.</li><li><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>; <kbd>Ctrl</kbd>+<kbd>F</kbd> find, <kbd>Ctrl</kbd>+<kbd>H</kbd> replace.</li><li>Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser.</li><li>Insert draws text boxes, lines, arrows, rectangles and pen strokes, saved as Word drawings.</li><li>The document is shown in pages. Double-click a header or footer (or Insert &gt; Header &amp; footer) to type in it; <kbd>Esc</kbd> goes back to the text.</li><li>Insert &gt; Page numbers: format (1, i, I, a, ๑…), text before, the total, the first number, and the page to start and stop on. Word works the numbers out when it opens the file.</li></ul>"};
         function barActions(root, p, { open, draft, download: dl, more = null, tips = '' }) {
             const on = (id, fn) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = fn; };
             const h = root.querySelector(`#${p}-help`); if (h && tips) helpPop(h, tips);
@@ -1370,18 +1051,26 @@
             [`${p}-dl`, `${p}-f-dl`].forEach((id) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = more ? () => actionMenu(b, more, dl) : () => dl(); });
         }
 
-        // Before a file is open: the card's Open button, and a file dropped anywhere on the tool opens it.
-        document.querySelectorAll('.ed-open').forEach((b) => { b.onclick = () => $(`${b.dataset.open}FileInput`).click(); });
-        ['pdf', 'xlsx', 'docx'].forEach((k) => {
-            const v = $(`${k}Tool`), inp = $(`${k}FileInput`);
-            const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-            v.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); v.classList.add('ed-drop'); });
-            v.addEventListener('dragleave', (e) => { if (!v.contains(e.relatedTarget)) v.classList.remove('ed-drop'); });
-            v.addEventListener('drop', (e) => {
-                v.classList.remove('ed-drop'); if (!files(e) || !e.dataTransfer.files.length) return;
-                e.preventDefault(); inp.files = e.dataTransfer.files; inp.dispatchEvent(new Event('change'));
-            });
-        });
+        // Before a file is open: the open-a-file card (js/view-tools.js openCard). The file is chosen, dropped anywhere
+        // on the tool, or pasted, and goes to the tool's own file input, so it opens as before.
+        const edIc = (d) => `<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+        const CARDS = {
+            pdf: { icon: edIc('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 17 .8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z"/>'), title: 'Mark up a PDF',
+                text: 'Edit the PDF\'s own text, add text, highlights, lines, arrows and drawings, then download a marked copy, or turn the PDF\'s text into Word or Markdown. The original file is not changed.',
+                accept: ['.pdf', 'application/pdf'], what: 'PDF files', limit: 'PDF up to 100 MB (over 12 MB can be slow on iPad) · drafts stay on this device',
+                help: 'Text box: select letters and press <b>B</b>, <i>I</i>, <u>U</u>, <s>S</s> or the highlighter (Ctrl+B / I / U, Ctrl+Shift+X). Typing <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜. Hold Shift for straight lines and squares. Zoom with Ctrl + mouse wheel, a pinch, or − / +.' },
+            xlsx: { icon: edIc('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>'), title: 'Edit an Excel file',
+                text: 'Cells, formulas (calculated live), formatting, rows and columns, sort and filter. Download the workbook or one sheet as CSV, TSV, text, JSON or HTML.',
+                accept: ['.xlsx'], what: 'Excel workbooks (.xlsx)', limit: 'Excel workbook (.xlsx) · charts, images and pivot tables are not kept',
+                help: 'Click a cell and type (F2 or double-click edits it). Drag or Shift+click to select a range; copy and paste work with Excel. Drag the small square to fill a series. The Name Box jumps to an address; sheets are tabs at the bottom.' },
+            docx: { icon: edIc('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'), title: 'Edit a Word file',
+                text: 'Edit the page as in Word: fonts, colours, lists, styles, text boxes and shapes. Download it as .docx, PDF, text, Markdown or HTML.',
+                accept: ['.docx'], what: 'Word documents (.docx)', limit: 'Word document (.docx) · shown in pages with headers and footers',
+                help: 'Enter starts a new paragraph. Right-click a style (or Modify…) to change it; ticked styles are remembered in this browser. Find &amp; export finds and replaces text. Insert draws text boxes, lines, arrows, rectangles and pen strokes.' },
+        };
+        // backToCard: the card again, with a message (a file that could not be opened)
+        const backToCard = (k, msg) => openCard($(`${k}Editor`), { ...CARDS[k], zone: $(`${k}Tool`), onFiles: (fs) => feed($(`${k}FileInput`), fs) }).say(msg);
+        ['pdf', 'xlsx', 'docx'].forEach((k) => backToCard(k, ''));
 
         // Excel and Word drafts: the edited file itself, kept in this browser (IndexedDB: files can be several MB).
         const drafts = {
@@ -1396,11 +1085,11 @@
         const office = {};
         const XLSX_FORMATS = [['xlsx', 'Excel workbook (.xlsx)', 'Every sheet, formatting and formulas'], ['csv', 'CSV UTF-8 (.csv)', 'This sheet, comma-separated, as shown'],
             ['tsv', 'Tab-separated (.tsv)', 'This sheet, as shown'], ['utf16', 'Unicode text (.txt)', 'This sheet, tab-separated, UTF-16'],
-            ['json', 'JSON (.json)', 'This sheet, header row as keys'], ['html', 'Web page (.html)', 'This sheet as a table']];
+            ['json', 'JSON (.json)', 'This sheet, header row as keys'], ['html', 'Web page (.html)', 'This sheet as a table'],
+            ['chart', 'Open in Chart from Excel', 'The first sheet, edits included, as a chart'], ['wordtable', 'Open in Word table', 'A sheet, edits included, as a formatted Word table']];
         // What an opened file has that the editor does not keep or show, from the file's own parts list (a .xlsx or
         // .docx is a zip): told once, in the status line, when the file opens.
-        const JSZIP_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-        const zipLib = () => window.JSZip ? Promise.resolve(window.JSZip) : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = JSZIP_URL; sc.onload = () => res(window.JSZip); sc.onerror = rej; document.head.append(sc); });
+        const zipLib = jszip;
         async function losses(kind, bytes) {
             try {
                 const names = Object.keys((await (await zipLib()).loadAsync(bytes)).files).filter((n) => !n.endsWith('/')); // files only, not folders
@@ -1427,6 +1116,7 @@
                 if (busy) return; busy = true; say('Writing the edited file…');
                 try {
                     const base = name.replace(/\.[^.]+$/, '');
+                    if (fmt === 'chart' || fmt === 'wordtable') { const out = await office[kind].save(); await openIn(fmt, new File([out], `${base}.xlsx`, { type: mime })); return; }
                     if (fmt !== kind) {
                         const x = office[kind].exportAs(fmt);
                         download(x.data, `${base} - ${x.sheet}.${x.ext}`.replace(/[\\/:*?"<>|]/g, '_'), x.mime);
@@ -1439,29 +1129,204 @@
                 } catch (err) { say(err.message); console.error(err); }
                 finally { busy = false; }
             };
-            $(`${kind}FileInput`).onchange = async (e) => {
-                const f = e.target.files[0]; e.target.value = '';
-                if (!f) return;
-                if (office[kind]?.isDirty() && !confirm('You have unsaved changes. Open another file anyway?')) return;
-                name = f.name; key = `${kind}:${f.name}:${f.size}`; say(`Opening ${f.name} (${mb(f.size)})…`);
-                let bytes = await f.arrayBuffer(); let fromDraft = null;
-                const d = await drafts.get(key);
-                if (d && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) { bytes = d.bytes; fromDraft = d; }
+            // Opens bytes in the editor: a picked file, or a draft (fromDraft). The draft key stays the file's, so a later
+            // Save draft updates the same draft.
+            const load = async (fname, size, bytes, fromDraft, k, at = null) => {
+                name = fname; key = k;
                 try {
                     office[kind] = await open(root, bytes);
-                    say(`${f.name} · ${mb(f.size)}${fromDraft ? ' · draft restored' : ''}${await losses(kind, bytes)}`);
+                    if (at) requestAnimationFrame(() => (kind === 'xlsx' ? office.xlsx.goTo?.(at.sheet, at.cell) : office.docx.goTo?.(at))); // Find in files
+                    say(`${fname} · ${mb(size)}${fromDraft ? ' · draft restored' : ''}${await losses(kind, bytes)}`);
                     barActions(root, p, { open: () => $(`${kind}FileInput`).click(), draft, download: dl, more: kind === 'xlsx' ? XLSX_FORMATS : null, tips: TIPS[kind] });
                     if (fromDraft) markSaved(root, p, fromDraft.at);
-                } catch (err) { office[kind] = null; say(err.message); console.error(err); }
+                } catch (err) { office[kind] = null; say(err.message); console.warn(err); backToCard(kind, err.message); }
+            };
+            $(`${kind}FileInput`).onchange = async (e) => {
+                const f = e.target.files[0]; e.target.value = '';
+                const at = pendingAt[kind]; pendingAt[kind] = null; // a cell or paragraph to show (Find in files)
+                if (!f) return;
+                if (!fileOk(f, CARDS[kind].accept)) { const m = notOurs(f, CARDS[kind].what); if (office[kind]) say(m); else backToCard(kind, m); return; }
+                if (office[kind]?.isDirty() && !await askBox('Changes not saved', 'This file has changes that are not downloaded or saved as a draft. Open another file anyway?', { ok: 'Open the file' })) return;
+                const k = `${kind}:${f.name}:${f.size}`; say(`Opening ${f.name} (${mb(f.size)})…`);
+                let bytes = await f.arrayBuffer(); let fromDraft = null;
+                const d = await drafts.get(k);
+                if (d && await askBox('A draft is on this device', `A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device.`, { ok: 'Open the draft', cancel: 'Open the file without it' })) { bytes = d.bytes; fromDraft = d; }
+                await load(f.name, f.size, bytes, fromDraft, k, at);
+            };
+            // The start page's Continue: the draft itself, by its key.
+            officeDraft[kind] = async (k, fname) => {
+                if (office[kind]?.isDirty() && !await askBox('Changes not saved', 'This file has changes that are not downloaded or saved as a draft. Open the draft anyway?', { ok: 'Open the draft' })) return;
+                const d = await drafts.get(k);
+                if (!d) { say(`The draft of ${fname} is no longer on this device.`); return; }
+                say(`Opening the draft of ${fname}…`);
+                await load(fname, d.bytes.byteLength, d.bytes, d, k);
             };
         }
-        openGantt($('ganttTool'), { download });
-        const md = openMd($('mdTool'), { download, zip: zipLib });
-        openWordTable($('wordTool'), { download });
-        openPdfMerge($('mergeTool'), { download });
-        openBatchRename($('renameTool'), { download });
-        bindOffice('xlsx', openXlsxEditor, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        bindOffice('docx', openDocxEditor, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        const officeDraft = {};
+        // Each tool's code loads and starts the first time the tool is shown (a click, its #hash, or another tool
+        // handing it a file), once. startTool(id) resolves to what the tool's start returns (the Markdown editor's
+        // { open, isDirty }, the Excel and Word editor modules). If loading fails (no connection), the next try loads again.
+        let md = null; let img = null;
+        const TOOLS = {
+            homeTool: () => import('./js/home.js').then((m) => m.openHome($('homeTool'), { open: showById, openFiles, continueDraft })),
+            svgTool: () => import('./js/chart.js').then((m) => m.openChart($('svgTool'))),
+            wordTool: () => import('./js/word-table.js').then((m) => m.openWordTable($('wordTool'), { download })),
+            ganttTool: () => import('./js/gantt.js').then((m) => m.openGantt($('ganttTool'), { download })),
+            pdfTool: () => Promise.all([import('./js/pdf-markup.js'), import('./js/pdf-text.js'), import('./js/pdf-realtext.js')]).then(([mk, tx, rt]) => {
+                ({ openPdfEditor, MAX_BYTES, WARN_BYTES } = mk); ({ pdfToBlocks, blocksToMd, blocksToDocx, pdfFonts } = tx);
+                siteFont = rt.siteFont; SITE_FONTS = new Set(Object.keys(rt.FACES).map(fontKey));
+            }),
+            imageTool: () => import('./js/image-edit.js').then((m) => (img = m.openImage($('imageTool'), { download, drafts, openIn }))),
+            xlsxTool: () => import('./js/xlsx-edit.js'),
+            docxTool: () => import('./js/docx-edit.js'),
+            mdTool: () => import('./js/md-edit.js').then((m) => (md = m.openMd($('mdTool'), { download, zip: zipLib }))),
+            findTool: () => import('./js/find-files.js').then((m) => m.openFindFiles($('findTool'), { openAt })),
+            ocrTool: () => import('./js/ocr.js').then((m) => m.openOcr($('ocrTool'), { download, jszip: zipLib, openIn, openInMd: async (name, text) => { showById('mdTool'); const m2 = await startTool('mdTool'); m2?.open(name, text, `${name} from OCR`); } })),
+            compareTool: () => import('./js/compare.js').then((m) => m.openCompare($('compareTool'), { download })),
+            mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download, openIn })),
+            renameTool: () => import('./js/batch-rename.js').then((m) => m.openBatchRename($('renameTool'), { download })),
+            signTool: () => import('./js/sign-create.js').then((m) => m.openSignCreator($('signTool'), { download, openTool: showById })),
+        };
+        const started = {};
+        function startTool(id) {
+            if (!TOOLS[id]) return Promise.resolve(null);
+            return started[id] ||= TOOLS[id]().catch((err) => {
+                delete started[id]; console.error(err);
+                noticeBox('This tool could not be loaded', '<p>Check the internet connection, then open the tool again.</p>', [{ v: true, label: 'OK', primary: true }], { tone: 'warn' });
+                throw err;
+            });
+        }
+        // Showing a tool starts it; the tool open now (from the address, or the first one) starts straight away.
+        const showTool = window.switchTab;
+        window.switchTab = (id, btn) => {
+            showTool(id, btn);
+            const s = startTool(id); s.catch(() => {});
+            if (id === 'homeTool') s.then((h) => h?.refresh(), () => {}); // drafts saved since the start page was last shown
+        };
+        const showById = (id) => { const b = document.querySelector(`.tab-btn[aria-controls="${id}"]`); if (b) window.switchTab(id, b); };
+
+        // A file handed to a tool (start page drop or pick): shown in its tool, then given to the tool's own file input,
+        // so it opens exactly as if picked there. Several PDFs go to Organise PDFs.
+        const ext = (f) => (/\.([^.]+)$/.exec(f.name)?.[1] || '').toLowerCase();
+        const TYPE_TOOL = { pdf: ['pdfTool', 'pdfFileInput'], xlsx: ['xlsxTool', 'xlsxFileInput'], xls: ['svgTool', 'fileInput'], csv: ['svgTool', 'fileInput'],
+            docx: ['docxTool', 'docxFileInput'], md: ['mdTool', 'mdFile'], markdown: ['mdTool', 'mdFile'], txt: ['mdTool', 'mdFile'],
+            png: ['imageTool', 'imgFile'], jpg: ['imageTool', 'imgFile'], jpeg: ['imageTool', 'imgFile'], heic: ['imageTool', 'imgFile'], heif: ['imageTool', 'imgFile'] };
+        const feed = (input, files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files; input.dispatchEvent(new Event('change')); };
+        // A result handed to another tool ("Open in Word editor"…): the tool is shown and the file goes to its own file
+        // input, so it opens exactly as if it had been picked there (drafts, checks and messages included).
+        const OPEN_IN = { pdf: ['pdfTool', 'pdfFileInput'], docx: ['docxTool', 'docxFileInput'], xlsx: ['xlsxTool', 'xlsxFileInput'], chart: ['svgTool', 'fileInput'], wordtable: ['wordTool', 'wordFileInput'] };
+        async function openIn(kind, file) {
+            const [tool, id] = OPEN_IN[kind]; showById(tool);
+            try { await startTool(tool); } catch { return false; } // startTool has said so
+            const input = $(id); if (!input) return false; feed(input, [file]); return true;
+        }
+        const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files, and PNG and JPG pictures.</p>';
+        async function openFiles(files) {
+            if (files.length > 1) {
+                const pdfs = files.every((f) => ext(f) === 'pdf');
+                const two = pdfs && files.length === 2 && await noticeBox('Two PDFs', '<p>Put them together in Organise PDFs, or compare the two versions?</p>', [{ v: 'compare', label: 'Compare them' }, { v: 'merge', label: 'Merge them', primary: true }]);
+                if (two === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); return; }
+                if (pdfs && files.length === 2 && two !== 'merge') return; // closed: nothing opens
+                if (pdfs) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
+                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Organise PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(files.length === 2 ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
+                if (go === 'find') { showById('findTool'); (await startTool('findTool'))?.addFiles(files); }
+                if (go === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); }
+                return;
+            }
+            const f = files[0]; const to = TYPE_TOOL[ext(f)];
+            if (!to) { noticeBox(`${f.name.replace(/[&<>"]/g, '')} cannot be opened here`, OPENS, [{ v: true, label: 'OK', primary: true }], { tone: 'warn' }); return; }
+            showById(to[0]);
+            try { await startTool(to[0]); } catch { return; } // startTool has said so
+            const input = $(to[1]); if (input) feed(input, [f]);
+        }
+        // Find in files: a file opened in its own editor at a place: a PDF page, an Excel cell, a Word paragraph, a line of
+        // Markdown or text. The place waits in pendingAt until the editor has opened the file (its file input's handler).
+        const pendingAt = {};
+        async function openAt(file, at, kind) {
+            const e = ext(file);
+            if (kind === 'text') {
+                showById('mdTool'); let m; try { m = await startTool('mdTool'); } catch { return; }
+                const text = new TextDecoder('utf-8').decode(await file.arrayBuffer()).replace(/^\ufeff/, '');
+                if (await m.open(file.name, text, `${file.name} · opened from Find in files`)) m.goTo?.(at.line);
+                return;
+            }
+            if (e === 'pdf' && editor && fileName === file.name && editor.doc?.numPages && !editor.isDirty()) { showById('pdfTool'); editor.goTo(at.page, at.find); return; } // already open
+            const k = { pdf: 'pdf', xlsx: 'xlsx', docx: 'docx' }[e];
+            if (k) pendingAt[k] = at;
+            await openFiles([file]); // .xls and .csv open in Chart from Excel, without a place
+        }
+        // Continue a draft listed on the start page.
+        async function continueDraft(d) {
+            if (d.kind === 'xlsx' || d.kind === 'docx') { showById(`${d.kind}Tool`); officeDraft[d.kind](d.key, d.name); return; }
+            if (d.kind === 'image') { showById('imageTool'); try { (await startTool('imageTool')).openDraft(d.key, d.name); } catch { /* startTool has said so */ } return; }
+            if (d.kind === 'md') {
+                showById('mdTool');
+                const m = await startTool('mdTool'); let text = null;
+                try { text = JSON.parse(localStorage.getItem('md-drafts-v1') || '{}')[d.name]?.text; } catch { /* storage off */ }
+                if (text != null) m.open(d.name, text, `${d.name} · draft restored`);
+                return;
+            }
+            // PDF drafts keep the marks only: choosing the same PDF again brings them back (the picker opens from this click).
+            showById('pdfTool'); status(`Choose ${d.name} again to continue from its draft.`); $('pdfFileInput').click();
+        }
+
+        // Find a tool (Ctrl/⌘+K, or the button above the tool list): the tools, and actions that do something real.
+        const PAL_TOOLS = {
+            homeTool: ['Pick a tool by its result, drop a file, continue a draft', 'home start begin หน้าแรก drafts'],
+            svgTool: ['A chart as SVG from an Excel or CSV sheet', 'graph plot svg illustrator canva กราฟ แผนภูมิ xlsx csv'],
+            wordTool: ['A Word table from an Excel sheet', 'table docx copy ตาราง word xlsx'],
+            ganttTool: ['A Gantt chart or timeline from tasks', 'timeline schedule plan แผนงาน ตารางเวลา'],
+            pdfTool: ['Text boxes, highlights, edit text; PDF to Word or Markdown', 'annotate highlight sign edit pdf ocr word markdown แก้ pdf'],
+            imageTool: ['Text, arrows, highlights and a signature on a PNG or JPG', 'image picture photo screenshot png jpg jpeg annotate sign รูป ภาพ ภาพหน้าจอ'],
+            docxTool: ['Edit a .docx in its own layout', 'docx word document เอกสาร'],
+            xlsxTool: ['Cells and live formulas in an .xlsx', 'spreadsheet formula xlsx excel ตาราง สูตร'],
+            mdTool: ['Notes, prompts and to-do lists in Markdown', 'markdown md text prompt todo note บันทึก'],
+            findTool: ['A word, a phrase or a figure in many files at once', 'search find folder grep figure amount ค้นหา หา ไฟล์ ตัวเลข'],
+            ocrTool: ['Text from scans, phone photos and screenshots: .txt, Word, Markdown', 'ocr scan photo screenshot text read thai อ่าน ข้อความ สแกน รูป ภาพ ถอดข้อความ'],
+            compareTool: ['Two versions side by side: what changed in a budget or a document', 'compare diff versions changes track เปรียบเทียบ ฉบับ แก้ไข'],
+            mergeTool: ['Merge, split, page numbers, smaller scans', 'merge combine join split extract page numbers compress smaller organise organize รวม แยก เลขหน้า ย่อ pdf'],
+            renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
+            signTool: ['Draw a signature, or clean up a photo of one, for Sign in the editors', 'signature sign draw autograph stamp png ลายเซ็น เซ็น ลงชื่อ วาด'],
+        };
+        const click = (sel) => () => document.querySelector(sel)?.click();
+        const then = (id, fn) => () => { showById(id); startTool(id).then(fn, () => {}); };
+        const PAL_ACTIONS = [
+            ['Chart from Excel: try the example', 'A monthly budget and actual', 'svgTool', then('svgTool', click('#chartExample'))],
+            ['Gantt chart: load the example tasks', 'Replaces the tasks in the table, after asking', 'ganttTool', then('ganttTool', click('#gcExample'))],
+            ['PDF markup: open a PDF…', 'Choose a PDF on this device', 'pdfTool', () => { showById('pdfTool'); $('pdfFileInput').click(); }],
+            ['Image editor: open a picture…', 'Choose a PNG or JPG on this device', 'imageTool', then('imageTool', click('#imgFile'))],
+            ['Excel editor: open a workbook…', 'Choose an .xlsx on this device', 'xlsxTool', () => { showById('xlsxTool'); $('xlsxFileInput').click(); }],
+            ['Excel editor: check the workbook', 'Formula errors, numbers stored as text, short SUM ranges', 'xlsxTool', then('xlsxTool', () => { const b = document.querySelector('#xe-check'); if (b) b.click(); else $('xlsxFileInput').click(); })],
+            ['Word editor: open a document…', 'Choose a .docx on this device', 'docxTool', () => { showById('docxTool'); $('docxFileInput').click(); }],
+            ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
+            ['OCR: read text from a scan or photo…', 'PDF, PNG or JPG; several at once', 'ocrTool', then('ocrTool', () => document.querySelector('#ocrTool .vt-open .action-btn')?.click())],
+            ['Find in files: add a folder…', 'Search every PDF, Word, Excel and text file in it', 'findTool', then('findTool', click('#ffDir'))],
+            ['Organise PDFs: add PDFs…', 'Merge, split, number pages or make scans smaller', 'mergeTool', then('mergeTool', click('#mgFiles'))],
+            ['Split a PDF…', 'Organise PDFs: one PDF into several', 'mergeTool', then('mergeTool', () => { const s = document.querySelector('#mgSplit'); s.value = 'ranges'; s.dispatchEvent(new Event('change')); click('#mgFiles')(); })],
+            ['Add page numbers…', 'Organise PDFs: numbers written as text', 'mergeTool', then('mergeTool', () => { const c = document.querySelector('#mgNum'); c.checked = true; c.dispatchEvent(new Event('change')); click('#mgFiles')(); })],
+            ['Appearance: dark', 'Dark mode for the whole site', null, click('#modePick input[value="dark"]')],
+            ['Appearance: light', 'Light mode for the whole site', null, click('#modePick input[value="light"]')],
+            ['Appearance: follow this device', 'Light or dark as the device is set', null, click('#modePick input[value="auto"]')],
+        ];
+        function paletteItems() {
+            const icon = (b) => b?.querySelector('svg')?.outerHTML || '';
+            const tools = [...document.querySelectorAll('#toolList .tab-btn')].map((b) => {
+                const id = b.getAttribute('aria-controls'); const [note, keys] = PAL_TOOLS[id] || ['', ''];
+                return { group: 'Tools', name: b.querySelector('span').textContent, note, keys, icon: icon(b), run: () => showById(id) };
+            });
+            const acts = PAL_ACTIONS.map(([name, note, id, run]) => ({ group: 'Actions', name, note, keys: PAL_TOOLS[id]?.[1] || 'theme mode โหมด มืด สว่าง', icon: icon(document.querySelector(`.tab-btn[aria-controls="${id}"]`)), run }));
+            return [...tools, ...acts];
+        }
+        const findPalette = (opener) => openPalette(paletteItems(), opener);
+        $('findBtn').addEventListener('click', (e) => { if (window.toolDrawer?.isOpen()) window.toolDrawer.set(false); findPalette(e.currentTarget); });
+        // Ctrl/⌘+K anywhere, unless the open editor uses it (the Markdown editor's Insert link handles it first).
+        document.addEventListener('keydown', (e) => {
+            if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return;
+            e.preventDefault(); if (window.toolDrawer?.isOpen()) window.toolDrawer.set(false); findPalette(document.activeElement);
+        });
+        bindOffice('xlsx', (root, bytes) => startTool('xlsxTool').then((m) => m.openXlsxEditor(root, bytes)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        bindOffice('docx', (root, bytes) => startTool('docxTool').then((m) => m.openDocxEditor(root, bytes)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        startTool(document.querySelector('.tool-view.active')?.id).catch(() => {});
 
         // On a Mac (and an iPad with a keyboard) the shortcut key is ⌘: labels and tips say ⌘ where they say Ctrl (every
         // shortcut already takes ⌘ or Ctrl). Tools draw their bars later, so new elements are put right as they appear.
@@ -1476,7 +1341,7 @@
             walk(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(walk))).observe(document.body, { childList: true, subtree: true });
         }
 
-        addEventListener('beforeunload', (e) => { if (editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md.isDirty()) e.preventDefault(); });
+        addEventListener('beforeunload', (e) => { if (editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty() || img?.isDirty()) e.preventDefault(); }); // only tools that have started can have changes
     </script>
 </body>
 </html>

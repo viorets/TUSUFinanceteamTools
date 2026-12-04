@@ -40,6 +40,8 @@ export const loadFontkit = () => fontkitP ||= window.fontkit ? Promise.resolve(w
   s.onload = () => res(window.fontkit); s.onerror = () => { fontkitP = null; rej(new Error('Could not load the font tools. Try again.')); }; document.head.append(s);
 });
 const bytesCache = new Map();
+// A font file of the site (public/fonts/), as bytes: also used for form field text (js/pdf-markup.js).
+export const fontFile = (file) => fetchFont(file);
 const fetchFont = (file) => {
   if (!bytesCache.has(file)) bytesCache.set(file, fetch(FONT_DIR + file).then((r) => { if (!r.ok) throw new Error(`Font ${file} is missing`); return r.arrayBuffer(); }));
   return bytesCache.get(file);

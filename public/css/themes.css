@@ -32,6 +32,22 @@
   /* Older names used across the page. */
   --bg-color: var(--bg); --fg-color: var(--ink); --border-color: var(--border-strong);
   --palette-1: var(--primary); --palette-2: var(--accent); --palette-3: var(--border-strong); --palette-4: var(--border); --palette-5: var(--tint);
+  /* One type scale for the tools (Phase D). Every size in the interface is one of these steps. */
+  --fs-badge: 11px;    /* beta pills, ribbon group labels */
+  --fs-small: 12px;    /* hints, chart picker labels, kbd */
+  --fs-group: 12.5px;  /* Tools bar group headings, card notes on iPad */
+  --fs-label: 13px;    /* field labels, status lines, notes */
+  --fs-control: 14px;  /* buttons, inputs in bars, menu items */
+  --fs-nav: 15px;      /* Tools bar items, card names, editor card text */
+  --fs-body: 16px;     /* body; every text field (iPad Safari zooms into anything smaller) */
+  --fs-brand: 16.5px;  /* the site name beside the logo */
+  --fs-dialog: 18px;   /* notice window titles */
+  --fs-h2: 20px;       /* tool titles (Chart, Pages), open-a-file card titles */
+  --fs-title: 34px;    /* the Start page title (30px on iPad, 26px on a phone) */
+  /* One spacing scale: multiples of 2px, mostly of 4px. */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-12: 48px;
+  /* Motion: short ease-out; off under prefers-reduced-motion. */
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --t-hover: .18s; --t-panel: .22s;
 }
 /* Dark: as on TUSU Finance Feedback (tusu-budget-pitching-feedback.web.app): deep navy page, dark teal-grey surfaces,
    lifted CI teal primary, cyan focus. Chart colours are separate. Same values as the tusu-finance-web-ci skill. */
@@ -111,8 +127,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-rim), var(--glass-shadow);
 }
-/* Editor bars float over white documents: in dark mode they take a denser tint so light text keeps its contrast. */
-.mk-bar, .oe-bar { background: var(--glass-bar-tint, var(--glass-tint)); }
+/* Editor bars and menus float over white documents and charts: in dark mode they take a denser tint so light text
+   keeps its contrast (thin glass let the white page through: menu notes measured 2.6:1). */
+.mk-bar, .oe-bar, .vt-menu { background: var(--glass-bar-tint, var(--glass-tint)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, .side, .sidebar, .chart-grid, .mk-bar, .oe-bar, .xe-pop, .xe-hint, .de-pop, .vt-menu, .vt-help { background: var(--glass-solid); }
 }
@@ -123,7 +140,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* Titles in the CI gradient, as on TUSU Finance Feedback: the brand name, section titles (Chart, Preview, Pages, Tasks)
    and the empty-state titles. fit-content keeps the whole gradient on the words. The brand's subtitle keeps its own
    colour. */
-.brand h1, .gc-h, .cx-empty h3, .ed-empty h2 {
+.brand h1, .gc-h, .cx-empty h3, .ed-empty h2, .vt-open h3, .hm-title {
   width: fit-content; max-width: 100%;
   background: var(--title-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }

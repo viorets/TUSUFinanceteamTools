@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" width="500" height="200">
+  <rect x="40" y="20" width="420" height="160" rx="9" fill="#ffffff"/>
+  <path d="M49 20H451A9 9 0 0 1 460 29V57H40V29A9 9 0 0 1 49 20Z" style="fill:var(--s1,#006371)"/>
+  <path d="M40 88H460V119H40ZM40 150H460V171A9 9 0 0 1 451 180H49A9 9 0 0 1 40 171Z"
+        style="fill:var(--s3,#5f9aa3)" fill-opacity=".19"/>
+  <path d="M40 57H460M40 88H460M40 119H460M40 150H460M208 57V180M334 57V180"
+        fill="none" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="40" y="20" width="420" height="160" rx="9" fill="none" style="stroke:var(--s1,#006371)" stroke-width="3"/>
+  <path d="M60 39H146M230 39H282M356 39H420" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M60 72H110M60 103H137M60 134H119M60 165H143
+           M266 72H286M251 103H286M260 134H286M246 165H286
+           M387 72H417M397 103H417M380 134H417M375 165H417"
+        fill="none" stroke="#1b4965" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+</svg>

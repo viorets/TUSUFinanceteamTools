@@ -6,9 +6,14 @@
 // Markdown is turned into HTML by marked (GitHub-flavoured: tables, task lists, strikethrough) and cleaned by
 // DOMPurify before it is shown. Drafts are kept in this browser (localStorage), by file name.
 import { fileTab, markSaved, ribbon, RI, setPressed } from './ribbon.js';
-import { actionMenu, clampZoom, fullScreen, helpPop, pinchZoom, viewBar } from './view-tools.js';
+import { actionMenu, askBox, clampZoom, fileOk, fullScreen, helpPop, inputBox, noticeBox, notOurs, pinchZoom, viewBar } from './view-tools.js';
 import { ARROWS } from './rich-text.js';
 import { blocksToDocx } from './pdf-text.js';
+// Phase 6: files in place (Chrome, Edge), the to-do view, prompt helpers and the outline, in a side panel.
+import { canInPlace, pickFile, pickSave, pickFolder, readHandle, writeHandle, listFolder, allowed, recent, remember, forget } from './md-files.js';
+import { mountTodo, tasks, progressText } from './md-todo.js';
+import { mountPrompt } from './md-prompt.js';
+import { mountOutline } from './md-outline.js';
 
 const MARKED = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
 const PURIFY = 'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js';
@@ -86,7 +91,12 @@ const I = {
   eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
   sync: svg('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>'),
   next: svg('<path d="m6 9 6 6 6-6"/>'),
+  folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'),
+  saveIn: svg('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+  page: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>'),
+  side: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5M5.5 14h1.5"/>'),
 };
+const SIDE = [['outline', 'Outline'], ['tasks', 'Tasks'], ['prompt', 'Prompt'], ...(canInPlace ? [['files', 'Files']] : [])];
 
 // The formatted page: the same rules on screen, in the .html download and in print.
 const docCss = (font) => `.md-doc{font-family:'${font}','Noto Sans Thai','Sarabun',sans-serif;font-size:16px;line-height:1.65;color:#1b1f23;max-width:780px;margin:0 auto;padding:40px 48px;background:#fff;overflow-wrap:break-word}
@@ -107,11 +117,17 @@ export function openMd(root, { download, zip }) {
   const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(drafts)); return true; } catch { return false; } };
   let last = null; try { last = localStorage.getItem(LAST); } catch { /* storage off */ }
   const STARTER = '# Title\n\nWrite here. The preview on the right shows the formatted page.\n\n## Checklist\n\n- [ ] First task\n- [x] Done task\n\n| Item | Amount (฿) |\n| --- | ---: |\n| Venue | 12,000 |\n| Food | 8,500 |\n';
+  let active = { id: 'd0' }; // the open tab: { handle, lastModified, path } of its file (Chrome and Edge)
   let name = last && drafts[last] ? last : 'Untitled.md'; let saved = drafts[name]?.text ?? STARTER; let dirty = false;
   let font = FONTS[0]; try { font = localStorage.getItem('md-font') || font; } catch { /* default */ }
 
+  const fileSpec = fileTab('md', { open: canInPlace ? 'Open a Markdown or text file; Save then writes back to it' : 'Open a Markdown file (.md)', newDoc: true, name: 'mdName', download: 'Download as…', saveAs: 'Choose the folder and name (Chrome and Edge; other browsers download)' });
+  if (canInPlace) { // Chrome and Edge: Save writes to the file itself; a folder's files open as tabs
+    fileSpec.groups[0].items.push({ btn: 'md-f-folder', icon: I.folder, text: 'Open folder…', title: 'Open a folder: its .md and .txt files are listed at the side and open as tabs' });
+    fileSpec.groups[1].items.splice(1, 0, { btn: 'md-f-save', icon: I.saveIn, text: 'Save', title: 'Save to the file (Ctrl+S)' });
+  }
   const spec = [
-    fileTab('md', { open: 'Open a Markdown file (.md)', newDoc: true, name: 'mdName', download: 'Download as…', saveAs: 'Choose the folder and name (Chrome and Edge; other browsers download)' }),
+    fileSpec,
     { tab: 'Home', groups: [
       { label: 'Text', items: [{ select: 'md-h', title: 'Paragraph or heading', options: [['', 'Style…'], ['0', 'Paragraph'], ['1', 'Heading 1'], ['2', 'Heading 2'], ['3', 'Heading 3'], ['4', 'Heading 4']], width: 104 },
         { btn: 'md-b', icon: RI.bold, title: 'Bold (Ctrl+B)' }, { btn: 'md-i', icon: RI.italic, title: 'Italic (Ctrl+I)' }, { btn: 'md-s', icon: RI.strike, title: 'Strikethrough' }, { btn: 'md-c', icon: I.code, title: 'Inline code' }] },
@@ -128,6 +144,7 @@ export function openMd(root, { download, zip }) {
       { label: 'Layout', items: [{ btn: 'md-v-edit', icon: I.edit, title: 'Text only', toggle: true }, { btn: 'md-v-split', icon: I.split, title: 'Text and preview side by side', toggle: true }, { btn: 'md-v-prev', icon: I.eye, title: 'Preview only', toggle: true },
         { btn: 'md-sync', icon: I.sync, title: 'Scroll the preview with the text', toggle: true }] },
       { label: 'Page', items: [{ select: 'md-font', title: 'Preview and download font', options: FONTS, width: 150 }] },
+      { label: 'Side', items: [{ btn: 'md-v-side', icon: I.side, text: 'Side panel', title: 'Side panel: outline, tasks, prompt helpers', toggle: true }] },
     ] },
   ];
 
@@ -136,18 +153,27 @@ export function openMd(root, { download, zip }) {
     <div class="main-content md-main">
       <div class="oe md" id="mdBox">
         <div class="oe-bar md-bar"><div class="md-top"></div></div>
+        <div class="md-tabs" id="mdTabs" role="tablist" aria-label="Open files" hidden></div>
         <div class="md-switch" role="tablist" aria-label="Show"><button type="button" role="tab" data-v="edit" aria-selected="true">Text</button><button type="button" role="tab" data-v="preview" aria-selected="false">Preview</button></div>
-        <div class="md-panes" data-view="split">
-          <textarea class="md-src" id="mdSrc" spellcheck="true" aria-label="Markdown text" autocapitalize="sentences"></textarea>
-          <div class="md-prev" aria-label="Preview"><article class="md-doc" lang="th"></article></div>
+        <div class="md-body">
+          <aside class="md-side" id="mdSide" aria-label="Side panel" hidden>
+            <div class="md-side-top"><div class="md-side-tabs" role="tablist" aria-label="Side panel">${SIDE.map(([k, l]) => `<button type="button" role="tab" id="mdSt-${k}" data-sp="${k}" aria-selected="false" aria-controls="mdSp-${k}">${l}</button>`).join('')}</div>
+              <button type="button" class="md-side-x" id="mdSideX" title="Close the side panel" aria-label="Close the side panel"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            ${SIDE.map(([k]) => `<div class="md-sp" id="mdSp-${k}" role="tabpanel" aria-labelledby="mdSt-${k}" hidden></div>`).join('')}
+          </aside>
+          <div class="md-panes" data-view="split">
+            <textarea class="md-src" id="mdSrc" spellcheck="true" aria-label="Markdown text" autocapitalize="sentences"></textarea>
+            <div class="md-prev" aria-label="Preview"><article class="md-doc" lang="th"></article></div>
+          </div>
         </div>
-        <div class="md-foot"><span id="mdStatus" class="md-status" role="status"></span><span id="mdCount"></span><span id="mdPos"></span></div>
+        <div class="md-foot"><span id="mdStatus" class="md-status" role="status"></span><button type="button" class="md-todo-n" id="mdTodoN" title="Show the tasks" hidden></button><span id="mdCount"></span><span id="mdPos"></span></div>
       </div>
     </div>`;
   const $ = (s) => root.querySelector(s);
   const ta = $('#mdSrc'); const doc = $('.md-doc'); const prev = $('.md-prev'); const panes = $('.md-panes'); const box = $('#mdBox');
   const rb = ribbon(spec, 'md', 1); $('.md-top').append(rb);
   const tools = document.createElement('span'); tools.className = 'oe-tools'; tools.innerHTML = viewBar('md', undefined, { help: true }); $('.md-top').append(tools);
+  $('#md-help').insertAdjacentHTML('beforebegin', `<button type="button" id="md-side-b" class="vt-ic" title="Side panel: outline, tasks, prompt helpers" aria-label="Side panel: outline, tasks, prompt helpers" aria-controls="mdSide" aria-expanded="false">${I.side}</button>`);
   fullScreen(box, 'md', 'oe-full');
   helpPop($('#md-help'), `<ul>
     <li>Type Markdown on the left or edit the formatted page on the right; each follows the other. Click on the right to find the place on the left.</li>
@@ -155,7 +181,9 @@ export function openMd(root, { download, zip }) {
     <li><kbd>Ctrl</kbd>+<kbd>B</kbd> bold, <kbd>Ctrl</kbd>+<kbd>I</kbd> italic, <kbd>Ctrl</kbd>+<kbd>K</kbd> link, <kbd>Ctrl</kbd>+<kbd>F</kbd> find and replace.</li>
     <li>Typing <code>--&gt;</code> gives → and <code>==&gt;</code> gives ➜ (not inside code).</li>
     <li>Paste a range copied from Excel to get a table; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes it as plain text. In a table on the right, <kbd>Tab</kbd> moves to the next cell.</li>
-    <li>Tick the boxes on the right to tick tasks. Files up to 5 MB; drafts are kept in this browser by file name.</li></ul>`);
+    <li>Tick the boxes on the right to tick tasks. Files up to 5 MB; drafts are kept in this browser by file name.</li>
+    <li><b>Side panel</b> (View tab): the outline (click a heading to go there, fold a section), the tasks (tick them, show only open ones, move done ones to the bottom; <code>@2026-12-10</code> is a due date) and prompt helpers ({{name}} boxes, an estimate of tokens, snippets).</li>
+    ${canInPlace ? '<li><b>Open…</b> and <b>Open folder…</b> keep the file: <kbd>Ctrl</kbd>+<kbd>S</kbd> saves straight back to it. A folder\'s files open as tabs; a dot marks one not saved. Undo works within a tab until you switch to another one.</li>' : '<li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves a draft in this browser. Saving straight back to a file needs Chrome or Edge on a computer.</li>'}</ul>`);
   const style = document.createElement('style'); document.head.append(style);
   const say = (t) => { $('#mdStatus').textContent = t; };
 
@@ -199,6 +227,7 @@ export function openMd(root, { download, zip }) {
     doc.querySelectorAll('input[type="checkbox"]').forEach((c, k) => { c.disabled = false; c.dataset.k = k; c.setAttribute('aria-label', `Done: ${(c.closest('li')?.textContent || '').trim().slice(0, 80) || 'task'}`); c.contentEditable = 'false'; });
     snap = { src, orig: new Map([...doc.children].filter((el) => el.dataset.s != null).map((el) => [el, el.outerHTML])) };
     if (caretAt != null) { placeCaret(caretAt); caretAt = null; }
+    sideDraw(true);
   }
   // A tick in the preview ticks the k-th task in the text.
   doc.addEventListener('change', (e) => {
@@ -319,7 +348,16 @@ export function openMd(root, { download, zip }) {
     doc.focus();
     const sel = getSelection(); const text = sel.toString();
     if (k === 'code') document.execCommand('insertHTML', false, `<code>${esc(text || 'code')}</code>`);
-    else if (k === 'link') { const url = prompt('Link address (https://…)', 'https://'); if (!url || url === 'https://') return; if (text) document.execCommand('createLink', false, url.trim()); else document.execCommand('insertHTML', false, `<a href="${esc(url.trim())}">${esc(url.trim())}</a>`); }
+    else if (k === 'link') { // the box takes the focus: the selection is kept and put back before the link goes in
+      const r = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      inputBox('Add a link', 'Link address', 'https://', { ok: 'Add link', type: 'url' }).then((url) => {
+        doc.focus(); if (r) { const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); }
+        if (!url || url === 'https://') return;
+        if (text) document.execCommand('createLink', false, url); else document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>`);
+        later();
+      });
+      return;
+    }
     else document.execCommand(k, false, v);
     later();
   }
@@ -440,9 +478,10 @@ export function openMd(root, { download, zip }) {
   $('#md-task').onclick = () => toggle(/^(\s*)[-*+] \[[ xX]\] /, () => '- [ ] ');
   $('#md-q').onclick = () => (onPage() ? pageCmd('formatBlock', 'blockquote') : toggle(/^(\s*)> ?/, () => '> '));
   $('#md-in').onclick = () => indent(1); $('#md-out').onclick = () => indent(-1);
-  function link(image) {
-    const url = prompt(image ? 'Image web address (https://…)' : 'Link address (https://…)', 'https://'); if (!url || url === 'https://') { ta.focus(); return; }
-    const { selectionStart: s, selectionEnd: e } = ta; const t = ta.value.slice(s, e) || (image ? 'image' : 'link text');
+  async function link(image) {
+    const { selectionStart: s, selectionEnd: e } = ta; // kept: the box takes the focus
+    const url = await inputBox(image ? 'Add a picture' : 'Add a link', image ? 'Picture web address' : 'Link address', 'https://', { ok: image ? 'Add picture' : 'Add link', type: 'url' });
+    ta.focus(); ta.setSelectionRange(s, e); if (!url || url === 'https://') return; const t = ta.value.slice(s, e) || (image ? 'image' : 'link text');
     insert(`${image ? '!' : ''}[${t}](${url.trim().replace(/\s/g, '%20')})`); ta.setSelectionRange(s + (image ? 2 : 1), s + (image ? 2 : 1) + t.length);
   }
   $('#md-link').onclick = () => (onPage() ? pageCmd('link') : link(false)); $('#md-img').onclick = () => link(true);
@@ -514,16 +553,21 @@ export function openMd(root, { download, zip }) {
   // ---------- view: layout, scroll, zoom ----------
   let sync = true;
   // Narrow screens (the .md-switch tabs show, css/md-edit.css): one pane at a time, so side by side becomes text only.
-  const narrow = matchMedia('(max-width: 900px)');
+  // Also 901-1279 px while the side panel is open (an iPad held sideways): three columns would leave each about 250 px.
+  const narrow = matchMedia('(max-width: 900px)'); const mid = matchMedia('(min-width: 901px) and (max-width: 1279px)');
+  let want = 'split'; // the layout chosen on the View tab; a cramped screen shows one pane instead of side by side
+  const cramped = () => narrow.matches || (mid.matches && !!side.open);
   const setView = (v) => {
-    if (narrow.matches && v === 'split') v = 'edit';
+    box.classList.toggle('md-cramped', mid.matches && !!side.open);
+    if (cramped() && v === 'split') v = 'edit';
     panes.dataset.view = v; ['edit', 'split', 'prev'].forEach((k) => setPressed(rb, `md-v-${k}`, k === (v === 'preview' ? 'prev' : v)));
     root.querySelectorAll('.md-switch [data-v]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
   };
-  narrow.addEventListener('change', () => setView(narrow.matches ? panes.dataset.view : 'split'));
+  const fit = () => setView(cramped() ? (want === 'split' ? panes.dataset.view : want) : want);
+  narrow.addEventListener('change', fit); mid.addEventListener('change', fit);
   $('.md-switch').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); });
   $('.md-switch').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { setView(panes.dataset.view === 'preview' ? 'edit' : 'preview'); $(`.md-switch [aria-selected="true"]`).focus(); } });
-  $('#md-v-edit').onclick = () => setView('edit'); $('#md-v-split').onclick = () => setView('split'); $('#md-v-prev').onclick = () => setView('preview');
+  ['edit', 'split', 'preview'].forEach((v) => { $(`#md-v-${v === 'preview' ? 'prev' : v}`).onclick = () => { want = v; setView(v); }; });
   $('#md-sync').onclick = () => { sync = !sync; setPressed(rb, 'md-sync', sync); };
   ta.addEventListener('scroll', () => { if (!sync || panes.dataset.view !== 'split' || Date.now() < quiet) return; const k = ta.scrollTop / Math.max(1, ta.scrollHeight - ta.clientHeight); prev.scrollTop = k * (prev.scrollHeight - prev.clientHeight); });
   $('#md-font').onchange = (e) => setFont(e.target.value);
@@ -534,7 +578,7 @@ export function openMd(root, { download, zip }) {
   $('#md-undo').onclick = () => { ta.focus(); document.execCommand('undo'); changed(); };
   $('#md-redo').onclick = () => { ta.focus(); document.execCommand('redo'); changed(); };
   const del = $('#md-del'); del.title = 'Clear the text'; del.setAttribute('aria-label', 'Clear the text');
-  del.onclick = () => { if (!ta.value || !confirm('Clear all the text? (Undo brings it back.)')) return; ta.select(); insert(''); };
+  del.onclick = async () => { if (!ta.value || !await askBox('Clear the text?', 'All the text goes. Undo brings it back.', { ok: 'Clear' })) return; ta.focus(); ta.select(); insert(''); };
 
   // ---------- status ----------
   const seg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th', { granularity: 'word' }) : null; // Thai has no spaces between words
@@ -544,26 +588,35 @@ export function openMd(root, { download, zip }) {
     countT = setTimeout(() => {
       const plain = doc.textContent || ''; const words = seg ? [...seg.segment(plain)].filter((x) => x.isWordLike).length : (plain.match(/\S+/g) || []).length;
       $('#mdCount').textContent = `${words.toLocaleString()} words · ${ta.value.length.toLocaleString()} characters${dirty ? ' · not saved' : ''}`;
+      const p = progressText(tasks(ta.value)); const n = $('#mdTodoN'); n.hidden = !p; if (p) n.textContent = p; // "7 of 12 done"
+      drawTabs();
     }, 200);
   }
   const pos = () => { const b = ta.value.slice(0, ta.selectionStart).split('\n'); $('#mdPos').textContent = `Line ${b.length}, column ${b.at(-1).length + 1}`; };
   ta.addEventListener('keyup', pos); ta.addEventListener('click', pos);
-  function changed() { dirty = ta.value !== saved; render(); counts(); pos(); }
+  function changed() { dirty = ta.value !== saved; render(); counts(); pos(); sideDraw(); }
 
   // ---------- files and drafts ----------
   const nameIn = $('#mdName');
   const fileName = () => { let n = nameIn.value.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'Untitled'; if (!/\.(md|markdown|txt)$/i.test(n)) n += '.md'; return n; };
-  function load(n, text, note) { name = n; nameIn.value = n; ta.value = text; saved = text; dirty = false; ta.setSelectionRange(0, 0); ta.scrollTop = 0; changed(); say(note); }
+  // load: text into the open tab (its file handle, when it came from one, so Save writes back to it).
+  function load(n, text, note, { handle = null, lastModified = 0, path = '' } = {}) {
+    name = n; nameIn.value = n; ta.value = text; saved = text; dirty = false; Object.assign(active, { handle, lastModified, path });
+    ta.setSelectionRange(0, 0); ta.scrollTop = 0; changed(); say(note);
+  }
   $('#mdFile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    if (dirty && !confirm('You have unsaved changes. Open another file anyway?')) return;
+    if (!fileOk(f, ['.md', '.markdown', '.txt', 'text/markdown', 'text/plain'])) { say(notOurs(f, 'Markdown or text files (.md, .txt)')); return; }
+    if (dirty && !await askBox('Changes not saved', 'This document has changes that are not saved. Open another file anyway?', { ok: 'Open the file' })) return;
     if (f.size > 5 * 1048576) { say('This file is over 5 MB: too large for the Markdown editor.'); return; }
     const text = (await f.text()).replace(/^﻿/, '').replace(/\r\n?/g, '\n'); const d = drafts[f.name];
-    if (d && d.text !== text && confirm(`A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device. Open the draft?\n\nCancel opens the file as uploaded.`)) load(f.name, d.text, `${f.name} · draft restored`);
+    if (d && d.text !== text && await askBox('A draft is on this device', `A draft of ${f.name} saved on ${new Date(d.at).toLocaleString()} is on this device.`, { ok: 'Open the draft', cancel: 'Open the file without it' })) load(f.name, d.text, `${f.name} · draft restored`);
     else load(f.name, text, `${f.name} opened`);
   };
-  $('#md-f-open').onclick = () => $('#mdFile').click();
-  $('#md-f-new').onclick = () => { if (dirty && !confirm('You have unsaved changes. Start a new document anyway?')) return; load('Untitled.md', '', 'New document'); ta.focus(); };
+  $('#md-f-open').onclick = () => (canInPlace ? pickFile().then((h) => h && openHandle(h, '', true)).catch((e) => say(e.message)) : $('#mdFile').click());
+  $('#md-f-new').onclick = async () => { if (!newTab() && dirty && !await askBox('Changes not saved', 'This document has changes that are not saved. Start a new document anyway?', { ok: 'Start a new one' })) return; load('Untitled.md', '', 'New document'); ta.focus(); };
+  // A tab that holds a file (Chrome and Edge) is kept: new text goes into a tab of its own. True when one was added.
+  function newTab() { if (!active.handle) return false; stash(); active = { id: Math.random().toString(36).slice(2, 10) }; docs.push(active); return true; }
   function saveDraft() {
     const n = fileName(); if (n !== name && name in drafts && drafts[name].text === saved) delete drafts[name]; // renamed: the draft moves with it
     drafts[n] = { text: ta.value, at: Date.now() }; name = n; nameIn.value = n;
@@ -572,6 +625,142 @@ export function openMd(root, { download, zip }) {
     saved = ta.value; dirty = false; counts(); markSaved(root, 'md'); say('Draft saved on this device');
   }
   $('#md-f-draft').onclick = saveDraft; $('#md-draft').onclick = saveDraft;
+
+  // ---------- open files as tabs; Save writes back to the file (Chrome and Edge) ----------
+  // The open tab's state is in name / saved / dirty and the text box; the others keep theirs in their doc.
+  const docs = [active];
+  const isDirtyDoc = (d) => (d === active ? dirty : d.text !== d.saved);
+  function stash() { Object.assign(active, { name, text: ta.value, saved, sel: [ta.selectionStart, ta.selectionEnd], top: ta.scrollTop }); }
+  function switchTo(d) {
+    if (d === active) return; stash(); active = d;
+    name = d.name; nameIn.value = d.name; ta.value = d.text; saved = d.saved; dirty = ta.value !== saved;
+    ta.setSelectionRange(...(d.sel || [0, 0])); ta.scrollTop = d.top || 0; changed(); say(d.path || d.name);
+  }
+  function drawTabs() {
+    const bar = $('#mdTabs'); bar.hidden = docs.length < 2; if (bar.hidden) { bar.innerHTML = ''; return; }
+    bar.innerHTML = docs.map((d, i) => `<span class="md-tab${d === active ? ' on' : ''}"><button type="button" role="tab" data-tab="${i}" aria-selected="${d === active}" title="${esc(d.path || (d === active ? name : d.name))}">${esc(d === active ? name : d.name)}${isDirtyDoc(d) ? '<span class="md-dot" aria-label="not saved" role="img"></span>' : ''}</button><button type="button" class="md-tab-x" data-close="${i}" aria-label="Close ${esc(d === active ? name : d.name)}" title="Close">×</button></span>`).join('');
+  }
+  $('#mdTabs').addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-close]'); const t = e.target.closest('[data-tab]');
+    if (t) { switchTo(docs[+t.dataset.tab]); ta.focus({ preventScroll: true }); return; }
+    if (!c) return; const d = docs[+c.dataset.close];
+    if (isDirtyDoc(d) && !await askBox('Changes not saved', `${d === active ? name : d.name} has changes that are not saved. Close it anyway?`, { ok: 'Close it' })) return;
+    if (!docs.includes(d)) return;
+    const i = docs.indexOf(d); if (d === active) switchTo(docs[i + 1] || docs[i - 1]); docs.splice(i, 1); drawTabs();
+  });
+  $('#mdTabs').addEventListener('keydown', (e) => { // left and right between tabs
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const i = docs.indexOf(active); const n = docs[(i + (e.key === 'ArrowRight' ? 1 : docs.length - 1)) % docs.length];
+    switchTo(n); $(`#mdTabs [data-tab="${docs.indexOf(n)}"]`)?.focus();
+  });
+  // A file from a handle: its tab if it is open already; the open tab when that is untouched (no file, no changes);
+  // else a new tab.
+  async function openHandle(h, path = '', keep = false) {
+    if (!(await allowed(h, 'read'))) { say(`The browser did not allow opening ${h.name}`); return; }
+    for (const d of docs) if (d.handle && await d.handle.isSameEntry(h)) { switchTo(d); say(`${d.path || d.name} is already open`); return; }
+    const f = await readHandle(h);
+    if (f.size > 5 * 1048576) { say(`${f.name} is over 5 MB: too large for the Markdown editor.`); return; }
+    const untouched = !active.handle && !dirty && (ta.value === STARTER || !ta.value.trim()); // a draft stays in its own tab
+    if (!untouched) { stash(); active = { id: Math.random().toString(36).slice(2, 10) }; docs.push(active); }
+    load(f.name, f.text, `${path || f.name} opened · Ctrl+S saves to the file`, { handle: h, lastModified: f.lastModified, path });
+    if (keep) remember(h, 'file');
+    drawTabs(); if (side.open === 'files') drawFiles();
+  }
+  // Save: back to the file; a text with no file yet asks where (Chrome and Edge). Elsewhere a draft in this browser.
+  async function save() {
+    if (!canInPlace) { saveDraft(); return; }
+    const d = active;
+    if (!d.handle) { const h = await pickSave(fileName()); if (!h) return; d.handle = h; d.lastModified = 0; remember(h, 'file'); }
+    const text = ta.value;
+    const lm = await writeHandle(d.handle, text, d.lastModified, (now) => noticeBox('The file changed on disk', `<p>${esc(d.handle.name)} was changed by another program at ${new Date(now.lastModified).toLocaleTimeString()}, after it was opened here. Save over it with this text, or keep the file on disk?</p>`, [{ v: false, label: 'Keep the file on disk' }, { v: true, label: 'Save over it', primary: true }], { tone: 'warn', none: false }));
+    if (lm == null) { say(`Not saved: ${d.handle.name} on disk was kept. Copy your changes before reopening it.`); return; }
+    d.lastModified = lm;
+    if (d !== active) { d.saved = text; drawTabs(); return; }
+    saved = text; dirty = ta.value !== saved; name = d.handle.name; nameIn.value = name; counts(); markSaved(root, 'md'); say(`Saved to ${d.path || d.handle.name}`);
+  }
+  if (canInPlace) $('#md-f-save').onclick = () => save().catch((e) => say(e.message));
+  root.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); const p = pullT ? (clearTimeout(pullT), pull()) : null; Promise.resolve(p).then(save).catch((err) => say(err.message)); } // an edit on the page goes into the text first
+  });
+
+  // ---------- side panel: outline, tasks, prompt helpers, files ----------
+  const side = { open: '' }; const panels = {};
+  const sideKey = 'md-side';
+  // Replace the whole text with `out` as one typed edit over the part that changed (Undo takes it back).
+  function replaceText(out) {
+    const src = ta.value; if (out === src) return;
+    let a = 0; while (a < src.length && src[a] === out[a]) a++;
+    let b = 0; while (b < src.length - a && b < out.length - a && src[src.length - 1 - b] === out[out.length - 1 - b]) b++;
+    ta.setSelectionRange(a, src.length - b); insert(out.slice(a, out.length - b));
+  }
+  const goToLine = (line) => {
+    const lines = ta.value.split('\n'); const n = Math.max(1, Math.min(lines.length, line));
+    const start = lines.slice(0, n - 1).reduce((s, l) => s + l.length + 1, 0);
+    ta.focus({ preventScroll: true }); ta.setSelectionRange(start, start + lines[n - 1].length); scrollTextTo(start, 4); pos();
+  };
+  function openSide(k) {
+    const was = side.open;
+    if (!k) { side.open = ''; $('#mdSide').hidden = true; setPressed(rb, 'md-v-side', false); $('#md-side-b').setAttribute('aria-expanded', 'false'); try { localStorage.setItem(sideKey, ''); } catch { /* not kept */ } fit(); return; }
+    if (!SIDE.some(([x]) => x === k)) k = 'outline';
+    side.open = k; $('#mdSide').hidden = false; setPressed(rb, 'md-v-side', true); $('#md-side-b').setAttribute('aria-expanded', 'true');
+    if (!was) fit();
+    root.querySelectorAll('.md-side-tabs [data-sp]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sp === k)));
+    SIDE.forEach(([x]) => { $(`#mdSp-${x}`).hidden = x !== k; });
+    try { localStorage.setItem(sideKey, k); localStorage.setItem('md-side-last', k); } catch { /* not kept */ }
+    if (!panels[k]) {
+      const el = $(`#mdSp-${k}`);
+      if (k === 'outline') panels.outline = mountOutline(el, { doc, file: () => active.path || name, goTo: (at, h) => {
+        if (panes.dataset.view !== 'preview') { ta.focus({ preventScroll: true }); ta.setSelectionRange(at, at); scrollTextTo(at, 2); pos(); }
+        if (panes.dataset.view !== 'edit') { quiet = Date.now() + 300; prev.scrollTop += h.getBoundingClientRect().top - prev.getBoundingClientRect().top - 12; }
+      } });
+      if (k === 'tasks') panels.tasks = mountTodo(el, { text: () => ta.value, goToLine, replaceAll: (t, note) => { replaceText(t); say(note); },
+        tick: (t) => { const c = ta.value[t.at]; if (c !== ' ' && c !== 'x' && c !== 'X') return; ta.setSelectionRange(t.at, t.at + 1); insert(t.done ? ' ' : 'x'); } });
+      if (k === 'prompt') panels.prompt = mountPrompt(el, { text: () => ta.value, selection: () => ta.value.slice(ta.selectionStart, ta.selectionEnd), insert: (t) => { ta.focus(); insert(t); }, say, download, docName: () => name });
+      if (k === 'files') panels.files = { draw: drawFiles };
+    }
+    sideDraw(true);
+  }
+  let sideT = 0;
+  function sideDraw(now = false) {
+    if (!side.open) return; clearTimeout(sideT);
+    const go = () => panels[side.open]?.draw();
+    if (now) go(); else sideT = setTimeout(go, 250);
+  }
+  root.querySelector('.md-side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (b) openSide(b.dataset.sp); });
+  root.querySelector('.md-side-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const i = SIDE.findIndex(([x]) => x === side.open);
+    const k = SIDE[(i + (e.key === 'ArrowRight' ? 1 : SIDE.length - 1)) % SIDE.length][0]; openSide(k); $(`#mdSt-${k}`).focus();
+  });
+  $('#mdSideX').onclick = () => { openSide(''); $('#md-side-b').focus(); };
+  $('#mdSide').addEventListener('keydown', (e) => { if (e.key === 'Escape' && matchMedia('(max-width: 900px)').matches) { e.stopPropagation(); openSide(''); } });
+  $('#md-v-side').onclick = () => openSide(side.open ? '' : 'outline');
+  $('#md-side-b').onclick = () => { let k = ''; try { k = localStorage.getItem('md-side-last') || ''; } catch { /* default */ } openSide(side.open ? '' : k || 'outline'); };
+  $('#mdTodoN').onclick = () => openSide('tasks');
+  // Files: the open folder's .md and .txt files, and recent files and folders (the browser asks again to reopen them)
+  let folder = null; let folderFiles = [];
+  async function showFolder(dir) {
+    if (!(await allowed(dir))) { say(`The browser did not allow opening ${dir.name}`); return; }
+    say(`Looking in ${dir.name}…`); folder = dir; folderFiles = await listFolder(dir); remember(dir, 'folder');
+    say(folderFiles.length ? `${dir.name}: ${folderFiles.length} file${folderFiles.length > 1 ? 's' : ''}` : `${dir.name} has no .md or .txt files`);
+    openSide('files');
+  }
+  async function drawFiles() {
+    const el = $('#mdSp-files'); const rec = await recent(); const openNames = new Set(docs.map((d) => d.path).filter(Boolean));
+    el.innerHTML = `<div class="md-sp-head"><div class="md-pr-acts"><button type="button" class="md-sp-btn" data-act="open">Open a file…</button><button type="button" class="md-sp-btn" data-act="folder">Open a folder…</button></div></div>
+      ${!folder && rec.some((r) => r.kind === 'folder') ? (() => { const r = rec.find((x) => x.kind === 'folder'); return `<button type="button" class="md-sp-btn md-sp-main md-fl-again" data-rec="${esc(r.id)}">${I.folder}<span>Reopen ${esc(r.name)}</span></button>`; })() : ''}
+      ${folder ? `<section class="md-fl"><h4>${esc(folder.name)} <span>${folderFiles.length}</span></h4><ul>${folderFiles.map((f, i) => `<li><button type="button" class="md-fl-f${openNames.has(f.path) ? ' on' : ''}" data-ff="${i}" title="${esc(f.path)}">${esc(f.path)}</button></li>`).join('') || '<li class="md-sp-note">No .md or .txt files here.</li>'}</ul></section>` : ''}
+      <section class="md-fl"><h4>Recent</h4>${rec.length ? `<ul>${rec.map((r) => `<li class="md-fl-r"><button type="button" class="md-fl-f" data-rec="${esc(r.id)}" title="${r.kind === 'folder' ? 'Folder' : 'File'}: ${esc(r.name)}">${r.kind === 'folder' ? I.folder : I.page}<span>${esc(r.name)}</span><small>${new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></button><button type="button" class="md-pr-del" data-forget="${esc(r.id)}" aria-label="Remove ${esc(r.name)} from the recent list" title="Remove from the list">×</button></li>`).join('')}</ul>` : '<p class="md-sp-note">Files and folders opened here are listed, in this browser only. Reopening one asks the browser for permission again.</p>'}</section>`;
+  }
+  $('#mdSp-files')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    try {
+      if (b.dataset.act === 'open') { const h = await pickFile(); if (h) await openHandle(h, '', true); return; }
+      if (b.dataset.act === 'folder') { const d = await pickFolder(); if (d) await showFolder(d); return; }
+      if (b.dataset.ff != null) { const f = folderFiles[+b.dataset.ff]; await openHandle(f.handle, `${folder.name}/${f.path}`); return; }
+      if (b.dataset.forget) { await forget(b.dataset.forget); drawFiles(); return; }
+      if (b.dataset.rec) { const r = (await recent()).find((x) => x.id === b.dataset.rec); if (!r) return; if (r.kind === 'folder') await showFolder(r.handle); else await openHandle(r.handle, '', true); }
+    } catch (err) { say(err.name === 'NotFoundError' ? 'That file or folder is no longer there.' : err.message); }
+  });
+  if (canInPlace) $('#md-f-folder').onclick = () => pickFolder().then((d) => d && showFolder(d)).catch((e) => say(e.message));
   const pageHead = (title) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;700&family=Prompt:wght@500;600&family=Sarabun:wght@400;700&display=swap"><style>body{margin:0;background:#fff}${docCss(font)}</style>`;
   const baseName = () => fileName().replace(/\.(md|markdown|txt)$/i, '');
   const titleOf = (text) => (/^#\s+(.+)$/m.exec(text)?.[1] || baseName()).trim();
@@ -618,8 +807,16 @@ export function openMd(root, { download, zip }) {
   load(name, saved, drafts[name] ? `${name} · draft restored` : 'Start typing, or open a .md file (File tab)');
   if (drafts[name]) markSaved(root, 'md', drafts[name].at);
   // open(name, text, note): put text from another tool in the editor (asks first if there are unsaved changes).
+  try { const k = localStorage.getItem('md-side'); if (k && !matchMedia('(max-width: 900px)').matches) openSide(k); } catch { /* closed */ }
   return {
-    isDirty: () => dirty,
-    open(n, text, note) { if (dirty && !confirm('You have unsaved changes in the Markdown editor. Replace them?')) return false; load(n, text, note); return true; },
+    isDirty: () => dirty || docs.some((d) => d !== active && d.text !== d.saved),
+    async open(n, text, note) { if (!newTab() && dirty && !await askBox('Changes not saved', 'The Markdown editor has changes that are not saved. Replace them?', { ok: 'Replace them' })) return false; load(n, text, note); drawTabs(); return true; },
+    // Find in files: select a line (1-based) in the text and scroll it into view.
+    goTo(line) {
+      const lines = ta.value.split('\n'); const n = Math.max(1, Math.min(lines.length, line));
+      const start = lines.slice(0, n - 1).reduce((s, l) => s + l.length + 1, 0);
+      ta.focus({ preventScroll: true }); ta.setSelectionRange(start, start + lines[n - 1].length);
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 22; ta.scrollTop = Math.max(0, (n - 4) * lh);
+    },
   };
 }

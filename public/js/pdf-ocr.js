@@ -1,15 +1,19 @@
-// OCR for PDF pages (OpenThai 2.1 OCR Text by iApp, v2.1.4; PaddleOCR models run in the browser with onnxruntime-web):
+// OCR for PDF pages and pictures (OpenThai 2.2 OCR Text by iApp, v2.2.1, Apache-2.0; PaddleOCR models run in the
+// browser with onnxruntime-web):
 // finds the text lines on a rendered page (PP-OCRv6 tiny detection) and reads each line (OpenThai recognition: Thai,
 // Thai digits, English, digits). Returns pdf.js-like text items in PDF units, so js/pdf-text.js builds paragraphs,
-// lists and tables from them as usual. 2.1 keeps 2.0's det.onnx and rec.onnx; what it adds is ported here from its
-// Python runtime (runtime/line_engine.py): rec2.onnx for loopless fonts, floating tone marks, decimal commas.
-// Engine (public/vendor/ort/) and models (public/models/ocr/openthai2/) are served from this site and load on first
+// lists and tables from them as usual. 2.2 keeps 2.1's det.onnx, rec.onnx, rec2.onnx and character list (same SHA-256);
+// what 2.1 and 2.2 add is ported here from the Python runtime (runtime/line_engine.py): rec2.onnx for loopless fonts,
+// floating tone marks, decimal commas (2.1), and judge9.onnx, which turns an old-style ๙ read as ๕ back into ๙ (2.2.1).
+// Each item carries its line's confidence (conf, 0-1). Light text on dark bands is turned over before reading
+// (darkGround). Not ported: 2.2.0's optional flattening of phone photos (UVDoc).
+// Engine (public/vendor/ort/) and models (public/models/ocr/openthai22/) are served from this site and load on first
 // use only. A new model goes in a new folder: models are cached for 30 days (firebase.json).
 
 import { fixThai, loadWords } from './thai-check.js';
 
 const ORT = new URL('../vendor/ort/', import.meta.url).href; // onnxruntime-web 1.20.1, served from this site
-const MODELS = new URL('../models/ocr/openthai2/', import.meta.url).href;
+const MODELS = new URL('../models/ocr/openthai22/', import.meta.url).href;
 const MAX_SIDE = 1600; // detection input, longest side (px)
 const READ_SIDE = 2800; // the page as rendered for reading lines (sharper small marks)
 const REC_H = 48; // recognition line height
@@ -26,7 +30,7 @@ export function loadOcr(onProgress = () => {}) {
       await new Promise((res, rej) => { const s = document.createElement('script'); s.src = `${ORT}ort.min.js`; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = () => rej(new Error('Could not load the OCR engine. Check the internet connection and try again.')); document.head.append(s); });
     }
     const { ort } = window; ort.env.wasm.wasmPaths = ORT;
-    onProgress('Loading the Thai OCR models (about 4 MB, first time only)…');
+    onProgress('Loading the Thai OCR models (about 8 MB, first time only)…');
     const [det, rec, dict] = await Promise.all([
       ort.InferenceSession.create(`${MODELS}det.onnx`),
       ort.InferenceSession.create(`${MODELS}rec.onnx`),
@@ -56,7 +60,8 @@ export async function ocrPage(page, onProgress = () => {}) {
   const full = all.filter((b) => hOf(b) >= med * 0.55);
   const boxes = all.filter((b) => hOf(b) >= med * 0.55 || !full.some((o) => o.x0 < b.x1 && b.x0 < o.x1 && b.y0 < o.y1 + med * 0.5 && b.y1 > o.y0 - med * 0.5));
   const texts = new Map();
-  for (const b of boxes) texts.set(b, await readLine(m, cv, b));
+  const confs = new Map();
+  for (const b of boxes) { const r = await readLine(m, cv, b); texts.set(b, r.s); confs.set(b, r.conf); }
   await attachMarks(m, cv, all.filter((b) => !boxes.includes(b)), boxes, texts);
   const read = [];
   for (const b of boxes) {
@@ -64,7 +69,7 @@ export async function ocrPage(page, onProgress = () => {}) {
     if (!str) continue;
     const [x0, y0] = vp.convertToPdfPoint(b.x0, b.y1); const [x1, y1] = vp.convertToPdfPoint(b.x1, b.y0);
     const h = Math.abs(y1 - y0);
-    read.push({ str, x: Math.min(x0, x1), w: Math.abs(x1 - x0), mid: (y0 + y1) / 2, size: h * 0.72 }); // the box covers marks above and below
+    read.push({ str, x: Math.min(x0, x1), w: Math.abs(x1 - x0), mid: (y0 + y1) / 2, size: h * 0.72, conf: confs.get(b) ?? 1 }); // the box covers marks above and below
   }
   // A box's height depends on which marks its words happen to have, so sizes and baselines jump from line to line
   // and body lines read as headings or new paragraphs. Boxes on one line share its size and middle; sizes within
@@ -85,7 +90,7 @@ export async function ocrPage(page, onProgress = () => {}) {
   // but not changed are returned in items.check ([word, suggestion]) for the user to look at.
   let dict = null; try { dict = await loadWords(); } catch { /* no word list: the lines stay as read */ }
   const check = []; let fixed = 0;
-  const items = read.map((r) => { const f = fixThai(r.str, dict); fixed += f.fixed.length; check.push(...f.unsure); return { str: f.text, transform: [r.size, 0, 0, r.size, r.x, r.y], width: r.w, height: r.size, fontName: 'ocr' }; });
+  const items = read.map((r) => { const f = fixThai(r.str, dict); fixed += f.fixed.length; check.push(...f.unsure); return { str: f.text, transform: [r.size, 0, 0, r.size, r.x, r.y], width: r.w, height: r.size, fontName: 'ocr', conf: Math.round(r.conf * 1000) / 1000 }; });
   return Object.assign(items, { check, fixed });
 }
 // 2.1.4: an amount whose last comma has exactly two digits after it ("88,226,21", "280,00") had a decimal point
@@ -179,7 +184,7 @@ async function attachMarks(m, cv, marks, boxes, texts) {
   const base = (t) => t.replace(/ำ/g, 'า').replace(/[ัิ-ฺ็-๎\s]/g, ''); // without marks
   for (const a of lines) {
     const [up, down] = reach.get(a); if (up <= 0 && down <= 0) continue;
-    const str = await readLine(m, cv, { ...a, y0: Math.max(0, a.y0 - up), y1: Math.min(cv.height, a.y1 + down) });
+    const str = (await readLine(m, cv, { ...a, y0: Math.max(0, a.y0 - up), y1: Math.min(cv.height, a.y1 + down) })).s;
     const old = texts.get(a);
     if (str.trim() && (floating ? digits(str) === digits(old) : base(str) === base(old))) texts.set(a, str);
   }
@@ -189,15 +194,55 @@ async function attachMarks(m, cv, marks, boxes, texts) {
 // A line with Latin letters inside a Thai word (a loopless font such as Kanit, Prompt or Sukhumvit Set read as
 // look-alikes: "lละพลNSะทU") is read again by rec2.onnx (2.1.2, the same network trained with loopless fonts too), and
 // rec2's reading is kept if it has fewer of them. rec2 (2.4 MB) loads the first time a line needs it.
+// Returns { s, conf }: the text and the mean probability of its characters.
 let rec2 = null;
 async function readLine(m, cv, b) {
-  const x = lineTensor(m.ort, cv, b); if (!x) return '';
-  const s = await ctc(m, m.rec, x); const n = mixed(s); if (!n) return s;
-  try {
-    rec2 ||= m.ort.InferenceSession.create(`${MODELS}rec2.onnx`).catch((e) => { rec2 = null; throw e; });
-    const alt = await ctc(m, await rec2, x);
-    return mixed(alt) < n ? alt : s;
-  } catch { return s; } // rec2 could not load (offline): the first reading, as in 2.0
+  const x = lineTensor(m.ort, cv, b); if (!x) return { s: '', conf: 0 };
+  let r = await ctc(m, m.rec, x); const n = mixed(r.s);
+  if (n) {
+    try {
+      rec2 ||= m.ort.InferenceSession.create(`${MODELS}rec2.onnx`).catch((e) => { rec2 = null; throw e; });
+      const alt = await ctc(m, await rec2, x);
+      if (mixed(alt.s) < n) r = alt;
+    } catch { /* rec2 could not load (offline): the first reading, as in 2.0 */ }
+  }
+  if (r.s.includes('๕')) { try { r = { ...r, s: await nines(m, cv, b, r) }; } catch { /* judge9 could not load: as read */ } }
+  return r;
+}
+
+// 2.2.1 (judge9.onnx, 1.7 MB, loads the first time a line holds ๕): typewriters and old letterpress draw ๙ with a long
+// tail bent over to the right, and rec reads it as ๕. Each ๕ gets a 48 × 80 grey window of its line, centred on the
+// place it was read from; the classifier says ๙ from 0.95 up. It can change nothing else. As runtime/_nine_pass.
+let judge = null; const NINE_AT = 0.95;
+async function nines(m, cv, b, r) {
+  judge ||= m.ort.InferenceSession.create(`${MODELS}judge9.onnx`).catch((e) => { judge = null; throw e; });
+  const J = await judge;
+  const x0 = Math.max(0, b.x0 - (b.pad || 0)); const x1 = Math.min(cv.width, b.x1 + (b.pad || 0));
+  const w = Math.round(x1 - x0); const h = Math.round(b.y1 - b.y0); if (w < 2 || h < 2 || h >= 1.5 * w) return r.s; // a vertical run: not these places
+  const px = cv.getContext('2d', { willReadFrequently: true }).getImageData(Math.round(x0), Math.round(b.y0), w, h).data;
+  const flip = darkGround(px);
+  const g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) { const v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; g[i] = flip ? 255 - v : v; }
+  const at = r.pos.map((p, i) => (p.c === '๕' ? i : -1)).filter((i) => i >= 0); if (!at.length) return r.s;
+  const data = new Float32Array(at.length * 48 * 80);
+  at.forEach((i, n) => nineWindow(g, w, h, r.pos[i], data, n * 48 * 80));
+  const out = await J.run({ [J.inputNames[0]]: new m.ort.Tensor('float32', data, [at.length, 1, 48, 80]) });
+  const p = out[J.outputNames[0]].data; const ch = r.pos.map((q) => q.c);
+  at.forEach((i, n) => { if (p[n] >= NINE_AT) ch[i] = '๙'; });
+  return ch.join('');
+}
+// The window: the line's height either side of the character's centre (edges repeated), scaled to 96 × 48 by area,
+// columns 8-87 kept; values g / 127.5 - 1 (runtime/_nine_window).
+function nineWindow(g, w, h, { x0, x1 }, out, off) {
+  const cx = ((x0 + x1) / 2) * w; const a = Math.round(cx - h); const ww = Math.max(1, Math.round(cx + h) - a);
+  const sx = ww / 96; const sy = h / 48; const cl = (v, hi) => Math.max(0, Math.min(hi, v));
+  for (let ty = 0; ty < 48; ty++) {
+    const ya = Math.floor(ty * sy); const yb = Math.max(ya + 1, Math.ceil((ty + 1) * sy));
+    for (let tx = 8; tx < 88; tx++) {
+      const xa = Math.floor(a + tx * sx); const xb = Math.max(xa + 1, Math.ceil(a + (tx + 1) * sx)); let sum = 0; let n = 0;
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { sum += g[cl(y, h - 1) * w + cl(x, w - 1)]; n++; }
+      out[off + ty * 80 + (tx - 8)] = sum / n / 127.5 - 1;
+    }
+  }
 }
 // Latin letters inside words that also hold Thai letters; a Thai word next to an English one does not count
 const mixed = (t) => t.split(/\s+/).reduce((n, w) => n + (/[ก-๎]/.test(w) ? (w.match(/[A-Za-z]/g) || []).length : 0), 0);
@@ -209,19 +254,33 @@ function lineTensor(ort, cv, b) {
   const c = document.createElement('canvas'); c.width = W; c.height = REC_H;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, x0, b.y0, bw, bh, 0, 0, W, REC_H);
   const px = g.getImageData(0, 0, W, REC_H).data; const n = W * REC_H; const data = new Float32Array(3 * n);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) data[k * n + i] = (px[i * 4 + (2 - k)] / 255 - 0.5) / 0.5; // BGR, as Paddle trains
+  const flip = darkGround(px); // light text on a dark band: read as dark on light, as the models were trained
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = px[i * 4 + (2 - k)]; data[k * n + i] = ((flip ? 255 - v : v) / 255 - 0.5) / 0.5; } // BGR, as Paddle trains
   return new ort.Tensor('float32', data, [1, 3, REC_H, W]);
 }
 
+// Light text on a dark band (a coloured title bar, a slide): the 2.2 runtime flattens a line crop to dark-on-light
+// before reading it. Not a copy of its code (not on hand): most of a line crop is background, so a crop whose median
+// grey is dark (under 110 of 255) has light text and is turned over. px: RGBA bytes.
+function darkGround(px) {
+  const hist = new Uint32Array(256); const n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) hist[Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2])]++;
+  let acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n / 2) return v < 110; }
+  return false;
+}
+
+// CTC: { s, conf, pos }; pos holds each character with x0..x1, the share of the line's width it was read from.
 async function ctc({ chars }, rec, x) {
   const out = await rec.run({ [rec.inputNames[0]]: x });
   const t = out[rec.outputNames[0]]; const [, T, C] = t.dims; const p = t.data;
-  let s = ''; let last = 0;
-  for (let i = 0; i < T; i++) {
+  const pos = []; let sum = 0; let i = 0;
+  while (i < T) {
     let best = 0; let bv = -Infinity;
     for (let k = 0; k < C; k++) { const v = p[i * C + k]; if (v > bv) { bv = v; best = k; } }
-    if (best !== last && best !== 0) s += chars[best] ?? '';
-    last = best;
+    let end = i + 1;
+    for (; end < T; end++) { let b2 = 0; let v2 = -Infinity; for (let k = 0; k < C; k++) { const v = p[end * C + k]; if (v > v2) { v2 = v; b2 = k; } } if (b2 !== best) break; }
+    if (best !== 0 && chars[best]) { pos.push({ c: chars[best], x0: i / T, x1: end / T }); sum += bv; }
+    i = end;
   }
-  return s;
+  return { s: pos.map((q) => q.c).join(''), conf: pos.length ? sum / pos.length : 0, pos };
 }
