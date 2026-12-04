@@ -5,7 +5,8 @@
 // lists and tables from them as usual. 2.2 keeps 2.1's det.onnx, rec.onnx, rec2.onnx and character list (same SHA-256);
 // what 2.1 and 2.2 add is ported here from the Python runtime (runtime/line_engine.py): rec2.onnx for loopless fonts,
 // floating tone marks, decimal commas (2.1), and judge9.onnx, which turns an old-style ๙ read as ๕ back into ๙ (2.2.1).
-// Each item carries its line's confidence (conf, 0-1). Not ported: 2.2.0's optional flattening of phone photos.
+// Each item carries its line's confidence (conf, 0-1). Light text on dark bands is turned over before reading
+// (darkGround). Not ported: 2.2.0's optional flattening of phone photos (UVDoc).
 // Engine (public/vendor/ort/) and models (public/models/ocr/openthai22/) are served from this site and load on first
 // use only. A new model goes in a new folder: models are cached for 30 days (firebase.json).
 
@@ -219,7 +220,8 @@ async function nines(m, cv, b, r) {
   const x0 = Math.max(0, b.x0 - (b.pad || 0)); const x1 = Math.min(cv.width, b.x1 + (b.pad || 0));
   const w = Math.round(x1 - x0); const h = Math.round(b.y1 - b.y0); if (w < 2 || h < 2 || h >= 1.5 * w) return r.s; // a vertical run: not these places
   const px = cv.getContext('2d', { willReadFrequently: true }).getImageData(Math.round(x0), Math.round(b.y0), w, h).data;
-  const g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  const flip = darkGround(px);
+  const g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) { const v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; g[i] = flip ? 255 - v : v; }
   const at = r.pos.map((p, i) => (p.c === '๕' ? i : -1)).filter((i) => i >= 0); if (!at.length) return r.s;
   const data = new Float32Array(at.length * 48 * 80);
   at.forEach((i, n) => nineWindow(g, w, h, r.pos[i], data, n * 48 * 80));
@@ -252,8 +254,19 @@ function lineTensor(ort, cv, b) {
   const c = document.createElement('canvas'); c.width = W; c.height = REC_H;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, x0, b.y0, bw, bh, 0, 0, W, REC_H);
   const px = g.getImageData(0, 0, W, REC_H).data; const n = W * REC_H; const data = new Float32Array(3 * n);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) data[k * n + i] = (px[i * 4 + (2 - k)] / 255 - 0.5) / 0.5; // BGR, as Paddle trains
+  const flip = darkGround(px); // light text on a dark band: read as dark on light, as the models were trained
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = px[i * 4 + (2 - k)]; data[k * n + i] = ((flip ? 255 - v : v) / 255 - 0.5) / 0.5; } // BGR, as Paddle trains
   return new ort.Tensor('float32', data, [1, 3, REC_H, W]);
+}
+
+// Light text on a dark band (a coloured title bar, a slide): the 2.2 runtime flattens a line crop to dark-on-light
+// before reading it. Not a copy of its code (not on hand): most of a line crop is background, so a crop whose median
+// grey is dark (under 110 of 255) has light text and is turned over. px: RGBA bytes.
+function darkGround(px) {
+  const hist = new Uint32Array(256); const n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) hist[Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2])]++;
+  let acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n / 2) return v < 110; }
+  return false;
 }
 
 // CTC: { s, conf, pos }; pos holds each character with x0..x1, the share of the line's width it was read from.

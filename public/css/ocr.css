@@ -17,10 +17,21 @@
 .oc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: sticky; top: 12px; z-index: 5; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--glass-solid, var(--surface)); box-shadow: var(--shadow-card, none); }
 .oc-acts[hidden] { display: none; }
 @media (max-width: 900px) { .oc-acts { top: 72px; } }
+@media (max-width: 600px) { .oc-acts { position: static; } } /* on a phone the wrapped bar would cover a fifth of the text */
 .oc-file h3 { margin: 8px 4px 10px; font-size: 16px; overflow-wrap: anywhere; }
 .oc-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; align-items: start; }
 .oc-pic { margin: 0; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
 .oc-pic img { display: block; width: 100%; height: auto; }
+.oc-img { position: relative; }
+/* the clicked paragraph's place on the page (js/ocr.js outline) */
+.oc-mark { position: absolute; box-sizing: border-box; border: 2px solid #c25b00; border-radius: 4px; background: rgba(255, 196, 0, .16); pointer-events: none; }
+.oc-mark[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .oc-mark { transition: left .15s ease, top .15s ease, width .15s ease, height .15s ease; } }
+.oc-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 4px; font-size: 13px; color: var(--ink-2); }
+.oc-key[hidden] { display: none; }
+.oc-key > span { display: inline-flex; align-items: baseline; gap: 6px; }
+.oc-key .oc-low, .oc-key .oc-word { color: #1b1f23; padding: 0 4px; }
+.oc-key .oc-word { background: #fff; border-radius: 3px; }
 .oc-pic figcaption { padding: 6px 10px; font-size: 12.5px; color: #3d5a6c; border-top: 1px solid #e3ebef; }
 .oc-text { min-height: 120px; padding: 16px 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: #fff; color: #1b1f23; color-scheme: light;
   font-family: "Sarabun", "Noto Sans Thai", sans-serif; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; outline: none; }

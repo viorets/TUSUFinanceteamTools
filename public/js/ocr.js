@@ -20,17 +20,19 @@ const ICON = '<svg class="ed-ic" width="40" height="40" viewBox="0 0 24 24" fill
 
 // Blocks -> HTML for the editable text: headings, paragraphs, lists, tables; bold and italic kept. Lines OCR was unsure
 // of (low) get class oc-low; words close to a real word but not changed (check: [word, suggestion]) are underlined.
+// Each block's element carries data-b, its index in blocks, so a click can outline the block's box on the picture.
 function blocksToHtml(blocks, { low = [], check = [] } = {}) {
   const runs = (rs) => rs.map((r) => { let t = esc(r.t).replace(/\n/g, '<br>'); if (r.b) t = `<b>${t}</b>`; if (r.i) t = `<i>${t}</i>`; return t; }).join('');
   const lowOf = (rs) => { const p = plainOf(rs); return p && low.some((l) => l.length > 3 && (p.includes(l) || l.includes(p))) ? ' class="oc-low" title="Read with less certainty: check it"' : ''; };
   let html = ''; let list = null;
   const close = () => { if (list) { html += `</${list}>`; list = null; } };
-  for (const b of blocks) {
-    if (b.type === 'li') { const k = b.ordered ? 'ol' : 'ul'; if (list !== k) { close(); html += `<${k}>`; list = k; } html += `<li${lowOf(b.runs)}>${runs(b.runs)}</li>`; continue; }
+  for (const [bi, b] of blocks.entries()) {
+    const at = b.box ? ` data-b="${bi}"` : '';
+    if (b.type === 'li') { const k = b.ordered ? 'ol' : 'ul'; if (list !== k) { close(); html += `<${k}>`; list = k; } html += `<li${at}${lowOf(b.runs)}>${runs(b.runs)}</li>`; continue; }
     close();
-    if (b.type === 'h') html += `<h${Math.min(4, b.level + 1)}${lowOf(b.runs)}>${runs(b.runs)}</h${Math.min(4, b.level + 1)}>`;
-    else if (b.type === 'table') html += `<table>${b.rows.map((r) => `<tr>${r.map((c) => `<td${lowOf(c || [])}>${runs(c || [])}</td>`).join('')}</tr>`).join('')}</table>`;
-    else html += `<p${lowOf(b.runs)}>${runs(b.runs)}</p>`;
+    if (b.type === 'h') html += `<h${Math.min(4, b.level + 1)}${at}${lowOf(b.runs)}>${runs(b.runs)}</h${Math.min(4, b.level + 1)}>`;
+    else if (b.type === 'table') html += `<table${at}>${b.rows.map((r) => `<tr>${r.map((c) => `<td${lowOf(c || [])}>${runs(c || [])}</td>`).join('')}</tr>`).join('')}</table>`;
+    else html += `<p${at}${lowOf(b.runs)}>${runs(b.runs)}</p>`;
   }
   close();
   for (const [w, s] of check) { // underline the first place of each word to check, with its suggestion
@@ -74,6 +76,7 @@ export function openOcr(root, { download, jszip, openInMd }) {
         <button type="button" class="gc-btn" id="ocMd">Open in Markdown editor</button>
         <label class="oc-ctl">Word font <select id="ocFont">${FONTS.map((f) => `<option${f === font ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       </div>
+      <p class="oc-key" id="ocKey" hidden><span><span class="oc-low">Shaded line</span> check this line first</span><span><u class="oc-word">Wavy underline</u> a word to check (point at it for a suggestion)</span><span>Click a paragraph to outline it on the page</span></p>
       <div class="oc-out" id="ocOut"></div></div>`;
     const $ = (s) => box.querySelector(s);
     $('#ocEvery')?.addEventListener('change', (e) => { every = e.target.checked; try { localStorage.setItem('oc-every', every ? '1' : '0'); } catch { /* not kept */ } });
@@ -88,7 +91,7 @@ export function openOcr(root, { download, jszip, openInMd }) {
 
   async function read() {
     if (busy) return; busy = true;
-    const $ = (s) => box.querySelector(s); const out = $('#ocOut'); out.innerHTML = ''; results = []; $('#ocActs').hidden = true;
+    const $ = (s) => box.querySelector(s); const out = $('#ocOut'); out.innerHTML = ''; results = []; $('#ocActs').hidden = true; $('#ocKey').hidden = true;
     const range = $('#ocPages')?.value || '';
     const prog = progress($('#ocProg'), { label: 'Reading', onCancel: () => say('Stopped. The pages read so far are below.') });
     const { ocrPage, loadOcr } = await import('./pdf-ocr.js');
@@ -111,23 +114,41 @@ export function openOcr(root, { download, jszip, openInMd }) {
           prog.set(k, want.length, `${label}…`);
           const page = await doc.getPage(n); let low = []; let check = [];
           const one = { numPages: 1, getPage: async () => page, getMetadata: () => doc.getMetadata() };
-          const r = await pdfToBlocks(one, { ocrAll: !pdf || every, ocr: async (pg) => { const it = await ocrPage(pg, (t) => prog.set(k, want.length, `${label}: ${t}`)); ocrPages++; fixed += it.fixed || 0; check = it.check || []; low = it.filter((x) => x.conf < LOW).map((x) => x.str.replace(/\s+/g, '')); return it; } });
+          const r = await pdfToBlocks(one, { boxes: true, ocrAll: !pdf || every, ocr: async (pg) => { const it = await ocrPage(pg, (t) => prog.set(k, want.length, `${label}: ${t}`)); ocrPages++; fixed += it.fixed || 0; check = it.check || []; low = it.filter((x) => x.conf < LOW).map((x) => x.str.replace(/\s+/g, '')); return it; } });
           if (prog.signal.aborted) break; // Cancel stops within one page: this page's reading is dropped
           const pic = await picture(page);
           const el = document.createElement('div'); el.className = 'oc-page';
-          el.innerHTML = `<figure class="oc-pic"><img alt="Page ${n} of ${esc(f.name)}" src="${pic}"><figcaption>${pdf ? `Page ${n}` : 'Picture'}</figcaption></figure>
+          el.innerHTML = `<figure class="oc-pic"><div class="oc-img"><img alt="Page ${n} of ${esc(f.name)}" src="${pic}"><span class="oc-mark" hidden></span></div><figcaption>${pdf ? `Page ${n}` : 'Picture'}</figcaption></figure>
             <div class="oc-text" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Text of ${pdf ? `page ${n}` : 'the picture'}, ${esc(f.name)}: edit it before downloading">${blocksToHtml(r.blocks, { low, check })}</div>`;
           sec.append(el); res.pages.push({ n, el: el.querySelector('.oc-text') }); total++;
+          outline(el, r.blocks);
         }
       }
       prog.done();
+      if (total) $('#ocKey').hidden = false;
       if (prog.signal.aborted) { if (total) $('#ocActs').hidden = false; say(`Stopped after ${total} page${total === 1 ? '' : 's'}. The pages read so far are below.`); }
       else if (total) {
         $('#ocActs').hidden = false;
         const s = Math.round((performance.now() - t0) / 100) / 10;
-        say(`${total} page${total > 1 ? 's' : ''} read in ${s} s${ocrPages ? ` (${ocrPages} by OCR)` : ''}${fixed ? ` · ${fixed} word${fixed > 1 ? 's' : ''} put right by the Thai word list` : ''}. Shaded lines and underlined words: check them first. Edit the text, then download.`);
+        say(`${total} page${total > 1 ? 's' : ''} read in ${s} s${ocrPages ? ` (${ocrPages} by OCR)` : ''}${fixed ? ` · ${fixed} word${fixed > 1 ? 's' : ''} put right by the Thai word list` : ''}. Check the shaded lines and underlined words first, edit the text, then download.`);
       } else say('No page was read.');
     } finally { busy = false; prog.done(); }
+  }
+
+  // Clicking (or moving the caret into) a block outlines its place on the page picture; the outline goes when the
+  // text loses focus. A block typed in by hand (no data-b) outlines nothing.
+  function outline(el, blocks) {
+    const text = el.querySelector('.oc-text'); const mark = el.querySelector('.oc-mark');
+    const show = () => {
+      const sel = getSelection(); const node = sel?.anchorNode && text.contains(sel.anchorNode) ? sel.anchorNode : null;
+      const b = blocks[(node?.nodeType === 1 ? node : node?.parentElement)?.closest('[data-b]')?.dataset.b]?.box;
+      if (!b) { mark.hidden = true; return; }
+      const pad = 0.006; const pc = (v) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(2)}%`;
+      Object.assign(mark.style, { left: pc(b.x0 - pad), top: pc(b.y0 - pad), width: pc(b.x1 - b.x0 + 2 * pad), height: pc(b.y1 - b.y0 + 2 * pad) });
+      mark.hidden = false;
+    };
+    text.addEventListener('click', show); text.addEventListener('keyup', show);
+    text.addEventListener('focusout', () => { mark.hidden = true; });
   }
 
   // A page as a picture for the left side (about 900 px wide).
