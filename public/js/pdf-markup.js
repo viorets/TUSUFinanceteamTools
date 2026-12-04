@@ -9,6 +9,7 @@
 // Zoom: Ctrl/⌘ + mouse wheel, trackpad or finger pinch, or the − / + buttons. Pages are drawn only while near the
 // visible area, so long files and high zoom stay inside iPad Safari's canvas memory limit.
 import { normHex, pairHex } from './hex-color.js';
+import { clipboardImage, dropStamp, keepStamp, pasteFailed, recentStamps, stampImage } from './signatures.js';
 import { addFontFile, fontFile, fontStack, loadFontkit, loadUserFonts, siteFont, textWriter } from './pdf-realtext.js';
 import { damagedThai, madeByCanva, pageParagraphs } from './pdf-text.js';
 import { currentTheme } from './themes.js';
@@ -71,38 +72,9 @@ const ALIGN = [
 ];
 
 // ---------- Stamp and sign: images (PNG/JPG) placed as marks ----------
-// An image is kept in its mark as a data URL (so drafts and Undo keep it), at most STAMP_PX on its longer side.
-// White see-through: near-white pixels fade out, so a signature photographed on paper sits on the page like ink.
-const STAMP_PX = 800;
-export async function stampImage(file, white) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, STAMP_PX / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-  const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  if (white) {
-    const d = ctx.getImageData(0, 0, c.width, c.height); const p = d.data;
-    for (let i = 0; i < p.length; i += 4) {
-      const l = (p[i] + p[i + 1] + p[i + 2]) / 3; // 235 and lighter: gone; 180 to 235: fading
-      if (l >= 235) p[i + 3] = 0; else if (l > 180) p[i + 3] = Math.round(p[i + 3] * (235 - l) / 55);
-    }
-    ctx.putImageData(d, 0, 0);
-  }
-  const png = white || !/jpe?g/i.test(file.type || file.name);
-  const src = c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.88); const { width: w, height: h } = c; c.width = c.height = 0;
-  return { src, w, h, name: file.name };
-}
-// Recent images, kept in this browser only (IndexedDB tusu-stamps): { id, src, w, h, name, at }, newest first.
-const STAMP_MAX = 12;
-const stampDb = () => new Promise((res, rej) => { const q = indexedDB.open('tusu-stamps', 1); q.onupgradeneeded = () => q.result.createObjectStore('images', { keyPath: 'id' }); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-const stampDo = async (mode, fn) => { const db = await stampDb(); return new Promise((res, rej) => { const tx = db.transaction('images', mode); const r = fn(tx.objectStore('images')); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); }); };
-export const recentStamps = async () => { try { return ((await stampDo('readonly', (s) => s.getAll())) || []).sort((a, b) => b.at - a.at); } catch { return []; } };
-async function keepStamp(rec) {
-  try {
-    await stampDo('readwrite', (s) => s.put(rec));
-    const all = await recentStamps(); if (all.length > STAMP_MAX) await stampDo('readwrite', (s) => all.slice(STAMP_MAX).forEach((x) => s.delete(x.id)));
-  } catch { /* storage off: the image is used now, not kept */ }
-}
-const dropStamp = (id) => stampDo('readwrite', (s) => s.delete(id)).catch(() => {});
+// An image is kept in its mark as a data URL (so drafts and Undo keep it). The kept images, the paper see-through
+// and the clipboard are in js/signatures.js, shared with the Signature Creator (js/sign-create.js).
+export { recentStamps, stampImage } from './signatures.js';
 const escA = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let libs = null;
@@ -280,6 +252,8 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
       </div>
       <div class="mk-g mk-g-stamp">
         <button type="button" id="mk-stadd" class="mk-stadd">${t('Add image…', 'เพิ่มรูป…')}</button><input type="file" id="mk-stfile" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden>
+        <button type="button" id="mk-stpaste" class="mk-stadd" title="${t('A picture you copied: a signature from Photos, LINE or a screenshot (or press Ctrl+V)', 'รูปที่คัดลอกไว้ เช่น ลายเซ็นจาก Photos, LINE หรือภาพหน้าจอ (หรือกด Ctrl+V)')}">${t('Paste', 'วาง')}</button>
+        <button type="button" id="mk-stmake" class="mk-stadd" title="${t('Draw a signature, or clean up a photo of one', 'วาดลายเซ็น หรือปรับรูปถ่ายลายเซ็น')}">${t('Create…', 'สร้าง…')}</button>
         <label class="mk-chk" title="${t('For a signature or stamp photographed on white paper', 'สำหรับลายเซ็นหรือตราที่ถ่ายบนกระดาษขาว')}"><input type="checkbox" id="mk-stwhite"> ${t('White background see-through', 'พื้นขาวโปร่งใส')}</label>
         <span class="mk-stamps" role="group" aria-label="${t('Recent images, kept in this browser only', 'รูปล่าสุด เก็บไว้ในเบราว์เซอร์นี้เท่านั้น')}"></span>
         <span class="mk-sthint" id="mk-sthint"></span>
@@ -1342,15 +1316,41 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     stampHint();
   }
   $('#mk-stadd').onclick = () => $('#mk-stfile').click();
-  $('#mk-stfile').onchange = async (e) => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    if (!/^image\/(png|jpe?g)$/i.test(f.type) && !/\.(png|jpe?g)$/i.test(f.name)) { onStatus(t('Choose a PNG or JPG image.', 'เลือกรูป PNG หรือ JPG')); return; }
+  // A picture (picked or pasted) becomes the image to place, and is kept with the recent images.
+  async function addStamp(f) {
     try {
       const rec = { id: uid(), at: Date.now(), ...(await stampImage(f, $('#mk-stwhite').checked)) };
       st.stamp = rec; await keepStamp(rec); if (st.tool !== 'stamp') setTool('stamp'); await showStamps();
       onStatus(t(`${f.name} is ready: tap the page where it goes.`, `${f.name} พร้อมแล้ว แตะบนหน้าตรงที่จะวาง`));
     } catch { onStatus(t(`${f.name} could not be read as an image.`, `อ่าน ${f.name} เป็นรูปไม่ได้`)); }
+  }
+  $('#mk-stfile').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!/^image\/(png|jpe?g)$/i.test(f.type) && !/\.(png|jpe?g)$/i.test(f.name)) { onStatus(t('Choose a PNG or JPG image.', 'เลือกรูป PNG หรือ JPG')); return; }
+    await addStamp(f);
   };
+  const noPicture = () => onStatus(t('There is no picture on the clipboard. Copy the signature picture first, then paste.', 'ไม่มีรูปในคลิปบอร์ด คัดลอกรูปลายเซ็นก่อนแล้วจึงวาง'));
+  $('#mk-stpaste').onclick = async () => {
+    try { const f = await clipboardImage(); if (f) await addStamp(f); else noPicture(); } catch (err) { onStatus(pasteFailed(err, t)); }
+  };
+  // Ctrl/⌘+V with Sign chosen: a picture on the clipboard becomes the image to place.
+  const onPaste = (e) => {
+    if (!root.isConnected) { document.removeEventListener('paste', onPaste, true); return; }
+    if (st.tool !== 'stamp' || !root.getClientRects().length || e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (![...(e.clipboardData?.items || [])].some((it) => it.kind === 'file' && /^image\//.test(it.type))) { noPicture(); return; }
+    e.preventDefault(); clipboardImage(e).then((f) => (f ? addStamp(f) : noPicture()));
+  };
+  document.addEventListener('paste', onPaste, true); // before the open-a-file card's own paste, which would open the picture as a new file
+  $('#mk-stmake').onclick = async () => {
+    let rec = null;
+    try { rec = await (await import('./sign-create.js')).createSignature({ t }); } catch (err) { console.error(err); onStatus(t('The signature box could not be loaded. Check the internet connection.', 'โหลดกล่องสร้างลายเซ็นไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต')); return; }
+    if (!rec) { $('#mk-stmake').focus(); return; }
+    st.stamp = rec; if (st.tool !== 'stamp') setTool('stamp'); await showStamps();
+    onStatus(t('Saved with your signatures: tap the page where it goes.', 'บันทึกในลายเซ็นของคุณแล้ว แตะบนหน้าตรงที่จะวาง'));
+  };
+  // Saved in the Signature Creator (or the other editor): the row shows it at once.
+  const onStamps = () => { if (!root.isConnected) { removeEventListener('tusu-stamps', onStamps); return; } showStamps(); };
+  addEventListener('tusu-stamps', onStamps);
   $('.mk-stamps').onclick = async (e) => {
     const del = e.target.closest('[data-stdel]');
     if (del) { const id = del.dataset.stdel; await dropStamp(id); if (st.stamp?.id === id) st.stamp = null; await showStamps(); $('#mk-stadd').focus(); return; }

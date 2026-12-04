@@ -291,7 +291,7 @@ export function openCard(host, opts) {
     zone.addEventListener('drop', (e) => { zone.classList.remove('ed-drop'); if (!files(e) || !e.dataTransfer.files.length) return; e.preventDefault(); zone.vtTake?.(e.dataTransfer.files); });
     // Paste a file (copied in Finder or Explorer) while this tool is shown and nothing editable has the focus.
     document.addEventListener('paste', (e) => {
-      if (!zone.offsetParent || !e.clipboardData?.files.length) return;
+      if (e.defaultPrevented || !zone.offsetParent || !e.clipboardData?.files.length) return; // taken already (Sign in an editor)
       const t = e.target; if (t.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
       e.preventDefault(); zone.vtTake?.(e.clipboardData.files);
     });

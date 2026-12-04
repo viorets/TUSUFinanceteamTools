@@ -8,10 +8,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // Rows by job; each card: picture id, tool view, name, what goes in and comes out.
 const ROWS = [
-  ['A chart or a table', [
+  ['A chart, a table or a signature', [
     ['chart', 'svgTool', 'Chart (SVG)', 'from an Excel or CSV sheet · for Word, Illustrator, Canva'],
     ['table', 'wordTool', 'Word table', 'from an Excel sheet · .docx, or copy into Word'],
     ['gantt', 'ganttTool', 'Gantt chart', 'from tasks you type, or a sheet · PNG or SVG'],
+    ['sign', 'signTool', 'Signature', 'drawn, or from a photo · for Sign, or PNG'],
   ]],
   ['An edited document', [
     ['pdf', 'pdfTool', 'Marked-up PDF', 'text boxes, highlights, edit text'],

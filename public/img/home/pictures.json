@@ -55,6 +55,11 @@
       "file": "ocr.svg",
       "source": "Claude (Opus 5.5), 2026-12-03",
       "prompt": "Same brief as the other cards: a grey scanned page inside a teal scanning frame, an arrow, and a clean page of typed lines."
+    },
+    "sign": {
+      "file": "sign.svg",
+      "source": "Claude (Opus 5.5), 2026-12-04",
+      "prompt": "Same brief as the other cards: a white signing card with a grey signing line and ×, a dark-ink handwritten signature stroke, and a teal pen."
     }
   }
 }
