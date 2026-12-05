@@ -172,3 +172,42 @@
 .xe-tsw { display: grid; width: 56px; }
 .xe-tsw i { display: block; height: 8px; border: 1px solid; border-top: 0; }
 .xe-tsw i:first-child { border-top: 1px solid; }
+
+/* Excel editor > Print / PDF (js/xlsx-print.js): settings on the left, the pages on the right; stacked on a phone.
+   Above the editor's full screen (z-index 10000). */
+.vt-modal-back.xp-back { z-index: 10001; }
+.vt-modal.xp { max-width: 940px; padding: 22px 24px 20px; }
+.xp-body { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; margin-top: 8px; }
+.xp-opts { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.xp-set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.xp-set legend, .xp-field { padding: 0; margin: 0 0 4px; font-size: 13px; color: var(--ink-2); }
+.xp-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.xp-opt input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--primary); }
+.xp-opt small { margin-left: 4px; color: var(--ink-2); font-size: 12px; }
+.xp-sheets { display: grid; max-height: 176px; overflow-y: auto; margin: 2px 0 0 28px; padding: 0 8px; border-left: 2px solid var(--border); }
+.xp-sheets[hidden] { display: none; }
+.xp-sub { min-height: 40px; }
+.xp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); }
+.xp-seg label { position: relative; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.xp-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.xp-seg span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: 9px; font-size: 14px; color: var(--ink); transition: background .18s ease-out, color .18s ease-out; }
+.xp-seg label:hover span { background: var(--tint); }
+.xp-seg input:checked + span { background: var(--primary-fill); color: var(--on-primary); font-weight: 600; }
+.xp-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xp-field { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.xp-field[hidden] { display: none; }
+.xp-field select, .xp-field input { min-height: 44px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.xp-field select:focus-visible, .xp-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.xp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.xp-prev { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.xp-prev iframe { flex: 1; width: 100%; min-height: 360px; height: min(62vh, 600px); border: 1px solid var(--border); border-radius: 12px; background: #dfe6ea; }
+.vt-modal .xp-count { margin: 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vt-modal .xp-note { margin: 14px 0 0; font-size: 13px; }
+.xp .vt-modal-acts { margin-top: 12px; }
+.xp .vt-modal-btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+@media (max-width: 760px) {
+  .vt-modal.xp { padding: 18px 16px 16px; }
+  .xp-body { grid-template-columns: minmax(0, 1fr); }
+  .xp-prev iframe { min-height: 0; height: 34vh; }
+}
+@media (prefers-reduced-motion: reduce) { .xp-seg span { transition: none; } }

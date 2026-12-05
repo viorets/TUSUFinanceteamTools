@@ -109,7 +109,7 @@ export async function openXlsxEditor(root, bytes) {
 
   // ---------- markup ----------
   const spec = [
-    fileTab('xe', { open: 'Open an Excel file (.xlsx)', download: 'Download as…' }),
+    fileTab('xe', { open: 'Open an Excel file (.xlsx)', download: 'Download as…', print: 'Print or save as PDF (Ctrl+P)' }),
     { tab: 'Home', groups: [
       { label: 'Clipboard', items: [{ btn: 'xe-cut', icon: RI.cut, title: 'Cut (Ctrl+X)' }, { btn: 'xe-copy', icon: RI.copy, title: 'Copy (Ctrl+C)' }, { btn: 'xe-paste', icon: RI.paste, title: 'Paste (Ctrl+V)' }] },
       { label: 'Font', items: [{ select: 'xe-font', title: 'Font', options: FONTS, width: 132 }, { select: 'xe-size', title: 'Font size', options: SIZES.map(String), width: 58 },
@@ -193,10 +193,10 @@ export async function openXlsxEditor(root, bytes) {
     geo = { nR, nC, colW, rowH, colX, rowY, merges, covered, dH };
   }
   // Rows with wrapped text and no height of their own grow to fit their text, as in Excel.
-  function autoHeight(row, colW) {
+  function autoHeight(row, colW, sheet = ws) { // sheet: Print / PDF measures sheets that are not open
     let h = 0;
     row.eachCell({ includeEmpty: false }, (cell) => {
-      const t = shownText(cell, valueOf(ws, cell)); if (!t) return;
+      const t = shownText(cell, valueOf(sheet, cell)); if (!t) return;
       const wrap = cell.alignment?.wrapText || t.includes('\n'); if (!wrap) return;
       const pt = cell.font?.size || 11; const px = pt * 4 / 3; mctx.font = `${px}px ${cell.font?.name ? `"${cell.font.name}",` : ''}sans-serif`;
       const w = Math.max(20, (colW[cell.col] || 64) - 8); let lines = 0;
@@ -1035,6 +1035,22 @@ export async function openXlsxEditor(root, bytes) {
     html: () => ({ data: `<!doctype html><meta charset="utf-8"><title>${esc(ws.name)}</title><table border="1" style="border-collapse:collapse;font-family:sans-serif">${sheetText().map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`, ext: 'html', mime: 'text/html;charset=utf-8' }),
   };
 
+  // ---------- Print / PDF (js/xlsx-print.js) ----------
+  async function printPdf() {
+    if (editing) commitEdit();
+    const { printDialog } = await import('./xlsx-print.js');
+    const s = norm(vs().sel);
+    await printDialog({ wb, active: ws, selection: s, valueOf, theme, autoHeight, status, hiddenRows: (sh) => view.get(sh)?.filter?.hidden });
+    if (root.isConnected) grid.focus({ preventScroll: true });
+  }
+  $('#xe-f-print').onclick = () => printPdf();
+  // Ctrl+P while the Excel editor is on screen prints the sheet, not the web page. box, not root: opening another file
+  // replaces the box, so an earlier file's listener stops.
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'p' || !box.isConnected || !root.getClientRects().length || document.querySelector('.vt-modal-back')) return;
+    e.preventDefault(); printPdf();
+  });
+
   buildGeo(); refreshBars(); render();
   if (ws.sheetProtection?.sheet) status('Protected sheet: grey cells are locked');
 
@@ -1047,6 +1063,7 @@ export async function openXlsxEditor(root, bytes) {
       dirty = false;
       return out;
     },
+    print: () => printPdf(),
     // Find in files: show a cell ("B12") on a sheet, selected.
     goTo(sheet, cell) {
       const i = wb.worksheets.findIndex((s) => s.name === sheet); if (i >= 0 && wb.worksheets[i] !== ws) showSheet(i);
