@@ -299,3 +299,33 @@ npm install -g firebase-tools
 firebase login
 firebase deploy --only hosting
 ```
+
+## Desktop app
+
+**Finance Team Tools** is this site as an installed app for Windows and Mac (Tauri 2, `src-tauri/`). Every tool works as on the website. On top of that:
+
+- **Right-click a file → Open in Finance Team Tools** (`.md`, `.markdown` and `.txt` say *Edit in*). Types: `.md .markdown .txt .pdf .docx .xlsx .xls .csv .png .jpg .jpeg`. On Windows 11 the item is under *Show more options*; *Open with → Finance Team Tools* is in the short menu. On a Mac: right-click → *Open With*. Default apps do not change.
+- A Markdown or text file opened this way saves straight back to itself with **Ctrl/⌘+S**.
+- **Download** in any tool opens a **Save As** window, starting in the folder of the last file opened.
+- Markdown *Open folder*, *Save as*, Find in files (*Add a folder*), Organise PDFs (*Save*) and Rename files (*Rename in folder*) work on Windows and Mac alike.
+- Web links open in the system browser. Closing the app with unsaved changes asks first.
+- The app updates itself: it checks at launch and every 6 hours, and from *Appearance → Check for updates*.
+
+How it fits together: `src-tauri/` bundles `public/` as it is. `public/js/desktop.js` is loaded only inside the app (`window.__TAURI__`); it gives the tools the browser's File System Access API on the app's own dialogs and file commands (`src-tauri/src/lib.rs`), so the tools themselves are unchanged. The file commands accept only paths the user gave the app (a right-clicked file, a dialog choice, or a file in a chosen folder).
+
+**Build on this PC** (one-time: rustup with the MSVC toolchain, Visual Studio Build Tools *Desktop development with C++*, `cargo install tauri-cli --version "^2" --locked`):
+
+```bash
+cargo tauri dev      # run the app from public/
+cargo tauri build    # NSIS installer in src-tauri/target/release/bundle/nsis/
+```
+
+Keep the build folder out of OneDrive (it is several GB): set `CARGO_TARGET_DIR`, for example to `%LOCALAPPDATA%\ftt-target`.
+
+**Releases** (`.github/workflows/desktop-release.yml`): every push to `main` that changes `public/` or `src-tauri/` builds Windows and Mac (universal) and publishes a GitHub Release with the installers, the signed update packages and `latest.json`. The version is the date and the run number, for example `2026.1206.3`, shown in the app as "6 Dec 2026, build 3". Installed apps find it through `latest.json` and offer **Install and restart**.
+
+**Update signing key:** the app installs only updates signed with its key. The private key is not in the repo: it goes in the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The public key is in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Keep a copy of the private key outside GitHub: if it is lost, installed apps can no longer update and everyone must reinstall by hand. Never change the identifier `app.financeteamtools`: a new identifier means a new data folder, and drafts, theme and recent files would be lost.
+
+**Mac:** the app is not signed with an Apple Developer account yet, so the first launch needs right-click → *Open*. Updates install without that step.
+
+**App icon:** `src-tauri/app-icon.svg` (the paper plane in white on the CI teal gradient). After changing it, render it to `app-icon.png` (1024 px) and run `cargo tauri icon app-icon.png` in `src-tauri/`.
