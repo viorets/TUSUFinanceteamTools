@@ -221,7 +221,9 @@ export async function openXlsxEditor(root, bytes) {
     canvas.style.setProperty('--hdr', `${HDR}px`); canvas.style.setProperty('--rh', `${RH}px`);
     // Visible body window (canvas px, unzoomed).
     const pt = parseFloat(getComputedStyle(grid).paddingTop) || 0;
-    const sx = grid.scrollLeft / z, sy = Math.max(0, grid.scrollTop - pt) / z;
+    // The bar floats over the grid's top padding and the header sticks under it, so the first visible body row is at
+    // scrollTop itself (subtracting pt drew rows hidden under the bar and left a blank band, or a blank grid, below).
+    const sx = grid.scrollLeft / z, sy = grid.scrollTop / z;
     const vw = grid.clientWidth / z - RH - FW, vh = (grid.clientHeight - pt) / z - HDR - FH;
     const r0 = Math.max(fr + 1, bsearch(rowY, rowY[fr + 1] + sy, nR) - 2), r1 = Math.min(nR, bsearch(rowY, rowY[fr + 1] + sy + vh, nR) + 2);
     const c0 = Math.max(fc + 1, bsearch(colX, colX[fc + 1] + sx, nC) - 1), c1 = Math.min(nC, bsearch(colX, colX[fc + 1] + sx + vw, nC) + 1);
@@ -293,8 +295,8 @@ export async function openXlsxEditor(root, bytes) {
     const v = vs(); const { colX, rowY, colW, rowH } = geo; const z = zoom.get();
     const pt = parseFloat(getComputedStyle(grid).paddingTop) || 0;
     if (r > v.fr) {
-      const y = rowY[r] - rowY[v.fr + 1]; const top = Math.max(0, grid.scrollTop - pt) / z; const vh = (grid.clientHeight - pt) / z - HDR - (rowY[v.fr + 1] - rowY[1]);
-      if (y < top) grid.scrollTop = y * z + (y ? pt : 0); else if (y + rowH[r] > top + vh) grid.scrollTop = (y + rowH[r] - vh) * z + pt;
+      const y = rowY[r] - rowY[v.fr + 1]; const top = grid.scrollTop / z; const vh = (grid.clientHeight - pt) / z - HDR - (rowY[v.fr + 1] - rowY[1]);
+      if (y < top) grid.scrollTop = y * z; else if (y + rowH[r] > top + vh) grid.scrollTop = (y + rowH[r] - vh) * z;
     }
     if (c > v.fc) {
       const x = colX[c] - colX[v.fc + 1]; const left = grid.scrollLeft / z; const vw = grid.clientWidth / z - RH - (colX[v.fc + 1] - colX[1]);
@@ -405,7 +407,14 @@ export async function openXlsxEditor(root, bytes) {
   function placeEditor() {
     if (!editing) { edEl.remove(); return; }
     const b = cellBox(editing.r, editing.c);
-    if (edEl.parentNode !== b.area) b.area.append(edEl);
+    // paint() rebuilds the cell area with innerHTML, which detaches the open editor and drops its focus (a scroll while
+    // typing, e.g. right after a Name box jump, lost the rest of the typing). Give focus back.
+    if (edEl.parentNode !== b.area) {
+      const lost = !edEl.isConnected && (!document.activeElement || document.activeElement === document.body);
+      const at = [edEl.selectionStart, edEl.selectionEnd];
+      b.area.append(edEl);
+      if (lost) { edEl.focus({ preventScroll: true }); edEl.setSelectionRange(...at); }
+    }
     Object.assign(edEl.style, { left: `${b.x}px`, top: `${b.y}px`, minWidth: `${b.w}px`, minHeight: `${b.h}px` });
   }
   function commitEdit(move = null) {
