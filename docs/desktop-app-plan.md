@@ -225,12 +225,32 @@ Run on Windows (`cargo tauri dev`, then the installed build), and on Mac from th
 | Step | Status | Notes |
 |---|---|---|
 | Toolchain on this PC | done 6 Dec | VS 2022 Build Tools (C++), rustup stable MSVC (cargo 1.100.1), tauri-cli 2. Build output goes to `%LOCALAPPDATA%\ftt-target` (`CARGO_TARGET_DIR`), not OneDrive |
-| 1. `src-tauri/` | written | `Cargo.toml`, `tauri.conf.json`, `tauri.macos.conf.json`, `src/lib.rs` (file commands with the allow-list, kept in `access.json` so Recent files work after a restart; dialogs; open in browser / default app; Mac print window), `capabilities/default.json`, `windows/hooks.nsh` |
+| 1. `src-tauri/` | done, builds | `Cargo.toml`, `tauri.conf.json`, `tauri.macos.conf.json`, `src/lib.rs` (file commands with the allow-list, kept in `access.json` so Recent files work after a restart; dialogs; open in browser / default app; Mac print window), `capabilities/default.json`, `windows/hooks.nsh` |
 | Icon | done | `src-tauri/app-icon.svg`: the paper plane redrawn as a white outline on the CI gradient (`#006371` → `#0097b2`); `app-icon.png` 1024 px; `icons/` from `cargo tauri icon` |
-| 2. `public/js/desktop.js` | written | pickers polyfill, Download → Save As, links, `window.open` stand-in for Organise PDFs print, Mac print, open from the system (300 ms grouping), close with unsaved changes, updates + "Check for updates" in Appearance |
+| 2. `public/js/desktop.js` | done, tested | pickers polyfill, Download → Save As, links, `window.open` stand-in for Organise PDFs print, Mac print, open from the system (300 ms grouping), close with unsaved changes, updates + "Check for updates" in Appearance |
 | 3. Page changes | done | `index.html` (load `desktop.js` before any tool; `start()` at the end; `anyDirty`), `md-edit.js` (`openHandle` returned), `md-files.js` (recent handles revived), `public/desktop/print.html` (Mac print window) |
-| 4. Right-click / Open with | written | Windows: NSIS hooks, HKCU. Mac: `fileAssociations`, rank Alternate |
-| 5. Offline (vendor the CDN files) | not started | last, own commit |
+| 4. Right-click / Open with | Windows done | Windows: NSIS hooks, HKCU; installed and checked in the registry for all 11 types. Mac: `fileAssociations`, rank Alternate (check on the first CI `.dmg`) |
+| 5. Offline (vendor the CDN files) | done | own commit; `public/vendor/` (about 6.5 MB more, list in `vendor/README.txt`); pdf-markup and pdf-realtext fall back to the CDN for the Feedback site. The Markdown editor's exported .html still links Google Fonts, so the file keeps its fonts elsewhere |
 | 6. Release workflow | written | `.github/workflows/desktop-release.yml`: push to `main` (when merged) or *Run workflow* on any branch |
-| 7. Updates | written | the update signing key still has to be made and put in GitHub secrets (owner) |
+| 7. Updates | key made | key pair made 6 Dec, private key in `%USERPROFILE%\.tauri\finance-team-tools.key` (no password, not in the repo or OneDrive), public key in `tauri.conf.json`. Owner: add the GitHub secrets and back up the key |
 | Verification | see below | |
+
+### Verification (6 Dec 2026, Windows 11)
+Automated, on the debug build and on the installed release build (WebView2 driven through its debugging port):
+- the bridge loads; "Finance Team Tools … Check for updates" is in Appearance
+- a `.md` given on the command line opens in the Markdown editor; Ctrl+S writes it back to disk
+- paths the user did not give are refused (read `C:\Windows\win.ini`; write into another folder)
+- clipboard text reaches Windows
+- a second launch with a PDF opens it in the same window, in PDF markup
+- `window.open('')` gives the print stand-in; no page errors
+- after step 5: SheetJS, Plotly, jsdiff, JSZip, pdf.js (and its worker), pdf-lib, fontkit, ExcelJS, HyperFormula,
+  marked, DOMPurify, Turndown and the three Google fonts all load from the app, with no request to any outside host
+- installer: `Finance Team Tools_2026.1206.0_x64-setup.exe`, 13.5 MB, signed update package (`.sig`); installs per
+  user with no admin prompt; right-click entries in HKCU for all 11 types
+
+Still to check by hand (native dialogs cannot be driven by the test):
+- Save As from a Download in each tool, Open file / Open folder pickers, Recent files after a restart
+- Print from PDF markup, Organise PDFs, Word and Excel editors
+- Explorer right-click on each type, and Open with
+- Mac: the first `.dmg` from CI (right-click → Open on first launch), Finder Open With, Save As, print
+- An update end to end: needs two releases from CI

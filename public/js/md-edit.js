@@ -15,11 +15,11 @@ import { mountTodo, tasks, progressText } from './md-todo.js';
 import { mountPrompt } from './md-prompt.js';
 import { mountOutline } from './md-outline.js';
 
-const MARKED = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
-const PURIFY = 'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js';
+const MARKED = new URL('../vendor/marked/marked.min.js', import.meta.url).href; // marked 12.0.2
+const PURIFY = new URL('../vendor/dompurify/purify.min.js', import.meta.url).href; // DOMPurify 3.1.6
 // Edits made on the formatted page are turned back into Markdown by Turndown (+ its GitHub tables / task lists plugin).
-const TURNDOWN = 'https://cdnjs.cloudflare.com/ajax/libs/turndown/7.1.2/turndown.min.js';
-const TD_GFM = 'https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js';
+const TURNDOWN = new URL('../vendor/turndown/turndown.min.js', import.meta.url).href; // Turndown 7.1.2
+const TD_GFM = new URL('../vendor/turndown/turndown-plugin-gfm.js', import.meta.url).href; // 1.0.2
 const STORE = 'md-drafts-v1'; const LAST = 'md-last';
 const FONTS = ['Noto Sans Thai', 'Sarabun', 'LINE Seed Sans TH', 'TH Sarabun New', 'Georgia'];
 const FORMATS = [['md', 'Markdown (.md)', 'The text as written'], ['html', 'Web page (.html)', 'Formatted, one file with its styles'],

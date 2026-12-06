@@ -13,8 +13,8 @@ import {
   rawText, shiftFormula, shownText, themeColors,
 } from './xlsx-core.js';
 
-const EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-const HYPERFORMULA = 'https://cdn.jsdelivr.net/npm/hyperformula@3.0.1/dist/hyperformula.full.min.js'; // not on cdnjs
+const EXCELJS = new URL('../vendor/exceljs/exceljs.min.js', import.meta.url).href; // ExcelJS 4.4.0
+const HYPERFORMULA = new URL('../vendor/hyperformula/hyperformula.full.min.js', import.meta.url).href; // HyperFormula 3.0.1
 const MAX_CALC_CELLS = 500000; // larger workbooks show the results saved in the file instead of live ones
 const HDR = 22; const RH = 46; // column header height, row header width (px)
 const REF_COLORS = ['#1a73e8', '#d93025', '#188038', '#9334e6', '#e37400', '#12b5cb'];

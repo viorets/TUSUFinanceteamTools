@@ -10,9 +10,6 @@
     <!-- "Use for the whole site": the chart theme's interface colours (js/themes.js), painted before the page draws -->
     <script>try { var u = localStorage.getItem('site-ui-css'); if (u) { var st = document.createElement('style'); st.id = 'uiTheme'; st.textContent = u; document.head.appendChild(st); } } catch (e) {}</script>
     <meta name="theme-color" content="#f0f7fa">
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png?v=2">
@@ -22,8 +19,8 @@
     <!-- SheetJS, Plotly and JSZip load when a tool first needs them (js/libs.js), not with the page. -->
 
     <!-- LINE Seed Sans TH comes from fonts/ (css/markup.css) -->
-    <!-- PDF editor: text box fonts (Noto Sans Thai, Sarabun) and editor styles -->
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    <!-- PDF editor: text box fonts (Noto Sans Thai, Sarabun; saved in vendor/gfonts/) and editor styles -->
+    <link href="vendor/gfonts/fonts.css" rel="stylesheet">
     <link rel="stylesheet" href="css/markup.css">
     <link rel="stylesheet" href="css/ocr.css">
     <link rel="stylesheet" href="css/office-edit.css">

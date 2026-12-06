@@ -174,7 +174,7 @@ function docHtml(body, o, title, pz = 1) {
   const [w, h] = PAPER[o.paper]; const [W, H] = o.landscape ? [h, w] : [w, h];
   const base = new URL('.', document.baseURI).href;
   return `<!doctype html><html lang="th" style="--pz:${pz}"><head><meta charset="utf-8"><title>${esc(title)}</title><base href="${base}">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<link href="vendor/gfonts/fonts.css" rel="stylesheet">
 <link rel="stylesheet" href="css/markup.css">
 <style>
 @page{size:${W}mm ${H}mm;margin:0}
