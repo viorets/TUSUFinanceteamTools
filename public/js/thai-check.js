@@ -1,8 +1,9 @@
 // Thai OCR check: words the reader got almost right are put right from a Thai word list, and words still unknown
 // are listed for the user to check. OCR's usual Thai misses are one mark (a tone mark, ์ or ็ left out or added) or
 // one look-alike letter (ซ/ช, ี/ึ/ื, ด/ต, บ/ป…), so each unknown word tries those one-step changes. Only an added mark
-// changes the text, and only when exactly one real word comes of it (checked on ~15,000 words of the team's Thai
-// documents: no change); a swapped or removed letter could be a deliberate spelling (เชอร์/เซอร์), so such words are
+// changes the text, and only when exactly one real word comes of it. On ~9,000 lines of the team's correct Thai
+// (6 Dec 2026) that changes 28 words: mostly real typos, a few foreign names (บาร์เบโดส). A swapped or removed letter
+// could be a deliberate spelling (เชอร์/เซอร์), and a swap fix changed 100 more correct words (มธ → มร), so such words are
 // listed with their suggestion for the user to check.
 // Word list: PyThaiNLP words_th.txt (62,000 words, CC0 1.0), served from models/ocr/ and cached like the OCR models.
 
@@ -40,6 +41,8 @@ export function fixThai(text, dict) {
   const fixed = []; const unsure = [];
   for (let i = 0; i < parts.length; i++) {
     const w = parts[i]; if (!unknown(w)) continue;
+    // a piece of a real word the word breaker cut in two (สาธารณ of สาธารณะ): not a misread, leave it
+    if ([[i - 1, i], [i, i + 1], [i - 1, i + 1]].some(([x, y]) => x >= 0 && y < parts.length && dict.has(parts.slice(x, y + 1).join('')))) continue;
     // a misread word is often cut in pieces where the word breaker found something it knows: try the piece joined
     // with up to two pieces on each side (shortest first), then on its own; a bare consonant alone is not a word
     const tries = [];

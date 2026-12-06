@@ -99,7 +99,7 @@ export function openOcr(root, { download, jszip, openInMd, openIn = null }) {
     const { ocrPage, loadOcr } = await import('./pdf-ocr.js');
     let fixed = 0; let total = 0; let ocrPages = 0; const t0 = performance.now();
     try {
-      prog.set(0, 0, 'Loading the Thai OCR models (about 8 MB, the first time only)…');
+      prog.set(0, 0, 'Reading…'); // loadOcr reports loading only when the models are not loaded yet
       await loadOcr((t) => prog.set(0, 0, t));
       for (const [fi, f] of files.entries()) {
         if (prog.signal.aborted) break;
