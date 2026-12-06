@@ -267,16 +267,33 @@ async function checkUpdate({ quiet }) {
   } finally { checking = false; }
 }
 
-// "Version …" and "Check for updates" at the end of the Appearance panel (desktop only).
+// The version in the window's title bar, always in view; "Check for updates" under Updates in the Appearance panel.
 async function versionRow() {
-  const box = document.querySelector('#lookPick .theme-pick'); if (!box || document.getElementById('deskVer')) return;
   let info = { version: '' }; try { info = await invoke('app_info'); } catch { /* old build */ }
-  const label = document.createElement('span'); label.className = 'pick-label'; label.textContent = 'Version';
+  const ver = versionLabel(info.version);
+  if (ver) T.window.getCurrentWindow().setTitle(`Finance Team Tools · ${ver}`).catch(() => {});
+  const box = document.querySelector('#lookPick .theme-pick'); if (!box || document.getElementById('deskVer')) return;
+  const label = document.createElement('span'); label.className = 'pick-label'; label.textContent = 'Updates';
   const row = document.createElement('div'); row.id = 'deskVer';
   row.style.cssText = 'display:grid;gap:8px;justify-items:start;font-size:13px;color:var(--ink-2)';
-  row.innerHTML = `<span>${versionLabel(info.version) || 'Finance Team Tools'}</span><button type="button" class="find-btn" style="width:auto;min-height:44px;padding:0 14px;margin:0">Check for updates</button>`;
+  row.innerHTML = '<span>The app checks when it opens and every 6 hours.</span><button type="button" class="find-btn" style="width:auto;min-height:44px;padding:0 14px;margin:0">Check for updates</button>';
   row.querySelector('button').onclick = () => checkUpdate({ quiet: false });
   box.append(label, row);
+}
+
+// An editor's Full screen (or F11) makes the window itself full screen, title bar hidden; leaving it brings the bar back.
+function syncFullScreen() {
+  const win = T.window.getCurrentWindow();
+  const FULL = '.oe-full, .mk-full';
+  let on = false;
+  const apply = () => { const now = !!document.querySelector(FULL); if (now !== on) { on = now; win.setFullscreen(on).catch(() => {}); } };
+  new MutationObserver(apply).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  addEventListener('keydown', async (e) => {
+    if (e.key !== 'F11') return; e.preventDefault();
+    const full = await win.isFullscreen().catch(() => false);
+    if (full && document.querySelector(FULL)) return; // an editor's full screen: its own button or Escape leaves it
+    win.setFullscreen(!full).catch(() => {});
+  });
 }
 
 /**
@@ -287,6 +304,7 @@ export async function start(hooks) {
   window.__ftDesktop = { revive }; // md-files.js gives remembered handles their methods back
   document.documentElement.classList.add('desktop-app');
   versionRow();
+  syncFullScreen();
   try {
     const win = T.window.getCurrentWindow();
     await win.onCloseRequested(async (e) => {
