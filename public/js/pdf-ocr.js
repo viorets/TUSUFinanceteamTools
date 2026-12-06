@@ -11,6 +11,7 @@
 // use only. A new model goes in a new folder: models are cached for 30 days (firebase.json).
 
 import { fixThai, loadWords } from './thai-check.js';
+import { loadLm, rescore } from './thai-lm.js';
 
 const ORT = new URL('../vendor/ort/', import.meta.url).href; // onnxruntime-web 1.20.1, served from this site
 const MODELS = new URL('../models/ocr/openthai22/', import.meta.url).href;
@@ -45,6 +46,7 @@ export function loadOcr(onProgress = () => {}) {
 // One pdf.js page -> text items { str, transform: [s, 0, 0, s, x, y], width, height, fontName } in PDF units.
 export async function ocrPage(page, onProgress = () => {}) {
   const m = await loadOcr(onProgress);
+  try { lm = await loadLm(); } catch { lm = null; /* no word counts: lines as the model read them */ }
   const base = page.getViewport({ scale: 1 });
   const scale = Math.min(READ_SIDE / Math.max(base.width, base.height), 4);
   const vp = page.getViewport({ scale });
@@ -195,7 +197,36 @@ async function attachMarks(m, cv, marks, boxes, texts) {
 // look-alikes: "lละพลNSะทU") is read again by rec2.onnx (2.1.2, the same network trained with loopless fonts too), and
 // rec2's reading is kept if it has fewer of them. rec2 (2.4 MB) loads the first time a line needs it.
 // Returns { s, conf }: the text and the mean probability of its characters.
-let rec2 = null;
+// A bullet at the start of a line: the models have no "•" and read it as "*", "๑" or nothing. The first mark on the
+// line is a bullet when it is small, solid, about as wide as tall, at mid-height and followed by a gap (limits from 25
+// test pictures in 12 fonts, 6 Dec 2026: 86 of 89 bullets found; no Thai numbered line or first letter taken for one).
+// Returns the bullet's right edge in canvas pixels, or -1.
+function bulletEnd(cv, b) {
+  const x0 = Math.max(0, Math.floor(b.x0 - (b.pad || 0) * 0.5)); const y0 = Math.max(0, Math.floor(b.y0));
+  const H = Math.max(1, Math.round(b.y1 - b.y0)); const W = Math.min(cv.width - x0, H * 3); if (W < 4 || H < 8) return -1;
+  const px = cv.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, W, H).data;
+  const lum = new Uint8Array(W * H); const hist = new Uint32Array(256);
+  for (let i = 0; i < W * H; i++) { const v = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]); lum[i] = v; hist[v]++; }
+  let acc = 0; let bg = 255; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= (W * H) / 2) { bg = v; break; } }
+  const ink = (x, y) => Math.abs(lum[y * W + x] - bg) > 70;
+  const colInk = (x) => { for (let y = 0; y < H; y++) if (ink(x, y)) return true; return false; };
+  let c0 = 0; while (c0 < W && !colInk(c0)) c0++; if (c0 >= W) return -1;
+  let c1 = c0; while (c1 < W && colInk(c1)) c1++;
+  let n = c1; while (n < W && !colInk(n)) n++;
+  let r0 = H; let r1 = -1; let cnt = 0;
+  for (let y = 0; y < H; y++) for (let x = c0; x < c1; x++) if (ink(x, y)) { cnt++; r0 = Math.min(r0, y); r1 = Math.max(r1, y); }
+  const w = c1 - c0; const h = r1 - r0 + 1; const cy = (r0 + r1 + 1) / 2 / H; const ar = w / h;
+  const dot = h / H <= 0.32 && cnt / (w * h) >= 0.6 && ar >= 0.6 && ar <= 1.6 && (n - c1) / H >= 0.12 && cy >= 0.3 && cy <= 0.75;
+  return dot && n < W ? x0 + c1 : -1;
+}
+// "• " and the rest of the line: characters read from the bullet's place ("*", "๑") are dropped.
+function withBullet(cv, b, r) {
+  const end = bulletEnd(cv, b); if (end < 0 || !r.pos?.length) return r;
+  const cx0 = Math.max(0, b.x0 - (b.pad || 0)); const cw = Math.min(cv.width, b.x1 + (b.pad || 0)) - cx0;
+  let k = 0; while (k < r.pos.length && cx0 + r.pos[k].x1 * cw <= end + (b.y1 - b.y0) * 0.12) k++;
+  return { ...r, s: `• ${r.s.slice(k).trimStart()}` };
+}
+let rec2 = null; let lm = null;
 async function readLine(m, cv, b) {
   const x = lineTensor(m.ort, cv, b); if (!x) return { s: '', conf: 0 };
   let r = await ctc(m, m.rec, x); const n = mixed(r.s);
@@ -207,7 +238,7 @@ async function readLine(m, cv, b) {
     } catch { /* rec2 could not load (offline): the first reading, as in 2.0 */ }
   }
   if (r.s.includes('๕')) { try { r = { ...r, s: await nines(m, cv, b, r) }; } catch { /* judge9 could not load: as read */ } }
-  return r;
+  return withBullet(cv, b, rescore(r, lm));
 }
 
 // 2.2.1 (judge9.onnx, 1.7 MB, loads the first time a line holds ๕): typewriters and old letterpress draw ๙ with a long
@@ -270,6 +301,7 @@ function darkGround(px) {
 }
 
 // CTC: { s, conf, pos }; pos holds each character with x0..x1, the share of the line's width it was read from.
+const ALT_MIN = 0.05; // thai-lm.js decides which of these to try
 async function ctc({ chars }, rec, x) {
   const out = await rec.run({ [rec.inputNames[0]]: x });
   const t = out[rec.outputNames[0]]; const [, T, C] = t.dims; const p = t.data;
@@ -279,7 +311,12 @@ async function ctc({ chars }, rec, x) {
     for (let k = 0; k < C; k++) { const v = p[i * C + k]; if (v > bv) { bv = v; best = k; } }
     let end = i + 1;
     for (; end < T; end++) { let b2 = 0; let v2 = -Infinity; for (let k = 0; k < C; k++) { const v = p[end * C + k]; if (v > v2) { v2 = v; b2 = k; } } if (b2 !== best) break; }
-    if (best !== 0 && chars[best]) { pos.push({ c: chars[best], x0: i / T, x1: end / T }); sum += bv; }
+    if (best !== 0 && chars[best]) {
+      // the frame where this letter is surest, and the other letters (or none: '') the model gave a fair chance there
+      let f = i; for (let k = i + 1; k < end; k++) if (p[k * C + best] > p[f * C + best]) f = k;
+      const alt = []; for (let k = 0; k < C; k++) if (k !== best && p[f * C + k] >= ALT_MIN && (k === 0 || chars[k])) alt.push({ c: chars[k], p: p[f * C + k] });
+      pos.push({ c: chars[best], x0: i / T, x1: end / T, p: p[f * C + best], alt: alt.sort((a, b) => b.p - a.p) }); sum += bv;
+    }
     i = end;
   }
   return { s: pos.map((q) => q.c).join(''), conf: pos.length ? sum / pos.length : 0, pos };
