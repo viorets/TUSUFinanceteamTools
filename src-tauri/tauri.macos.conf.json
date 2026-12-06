@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "fileAssociations": [
+      { "ext": ["md", "markdown", "txt"], "name": "Markdown or text", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["pdf"], "name": "PDF", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["docx"], "name": "Word document", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["xlsx", "xls", "csv"], "name": "Spreadsheet", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["png", "jpg", "jpeg"], "name": "Picture", "role": "Editor", "rank": "Alternate" }
+    ]
+  }
+}
