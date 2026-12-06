@@ -254,3 +254,15 @@ Still to check by hand (native dialogs cannot be driven by the test):
 - Explorer right-click on each type, and Open with
 - Mac: the first `.dmg` from CI (right-click → Open on first launch), Finder Open With, Save As, print
 - An update end to end: needs two releases from CI
+
+### Final passes (6 Dec 2026)
+- Impeccable audit of the app's own UI (status message, Version row, update and close notices, Mac print window):
+  Version row now uses the panel's label style ("Version", then "6 Dec 2026, build 3"); the status message uses the
+  floating-panel shadow token; the updater's raw error ("Could not fetch a valid release JSON…") is replaced by a
+  plain message, and a failed install has its own. Detector findings on the rest of the site (brand gradient title,
+  CI gradient buttons, 4.0:1 on the PDF tool's active button) are outside this work and left as they are.
+- antislop-code: decorative `// ---------- x ----------` banners removed from `desktop.js` and `lib.rs`.
+- antislop-ui: save and print errors now say what to do next.
+- antislop-layoutmobile: Version row checked at a 380 px window (fits the drawer, no sideways scroll, 44 px button).
+- antislop-human: text contrast passes AA in light and dark (6.7:1 and up). Site-wide, not changed here: the focus
+  ring `#5fa8d3` is 2.6:1 on white and the `.find-btn` border is 2.3:1 (light) and 1.7:1 (dark), under the 3:1 bar.

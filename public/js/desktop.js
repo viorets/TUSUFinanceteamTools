@@ -15,7 +15,6 @@ const T = window.__TAURI__;
 const invoke = T.core.invoke;
 const IS_MAC = /Mac/.test(navigator.platform || '');
 
-// ---------- paths ----------
 const sepOf = (p) => (p.includes('\\') && !p.startsWith('/') ? '\\' : '/');
 const baseName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const dirName = (p) => { const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i > 0 ? p.slice(0, i) : p; };
@@ -40,7 +39,7 @@ async function toBytes(data) {
 }
 const writeBytes = (path, bytes) => invoke('write_file', bytes, { headers: { 'x-path': encodeURIComponent(path) } });
 
-// ---------- File System Access handles on paths ----------
+// File System Access handles backed by paths.
 class PathWritable {
   constructor(path) { this.path = path; this.parts = []; }
   async write(data) { if (data?.type === 'truncate' || data?.type === 'seek') return; this.parts.push(await toBytes(data)); }
@@ -131,28 +130,29 @@ window.showDirectoryPicker = async () => {
   return new PathDirHandle(p);
 };
 
-// ---------- a short message at the bottom of the window ----------
+// A short status message at the bottom of the window.
 function say(text, ms = 4000) {
   let el = document.getElementById('deskNote');
   if (!el) {
     el = document.createElement('div'); el.id = 'deskNote'; el.setAttribute('role', 'status');
-    el.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;background:var(--surface,#fff);color:var(--ink,#1b4965);border:1px solid var(--border,#d5e3e9);box-shadow:0 10px 30px rgba(10,30,40,.18);font-size:14px;line-height:1.4;pointer-events:none';
+    el.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;background:var(--surface,#fff);color:var(--ink,#1b4965);border:1px solid var(--border,#d5e3e9);box-shadow:0 8px 24px rgba(0,30,40,.18);font-size:14px;line-height:1.4;pointer-events:none';
     document.body.append(el);
   }
   el.textContent = text; el.hidden = false; clearTimeout(el.timer); if (ms) el.timer = setTimeout(() => { el.hidden = true; }, ms);
 }
-const showError = (title, e) => noticeBox(title, `<p>${String(e?.message || e).replace(/[&<>"]/g, '')}</p>`, [{ v: true, label: 'OK', primary: true }], { tone: 'warn' });
+const clean = (t) => String(t).replace(/[&<>"]/g, '');
+// next: what to do now, shown under the system's own message.
+const showError = (title, e, next = '') => noticeBox(title, `<p>${clean(e?.message || e)}</p>${next ? `<p>${clean(next)}</p>` : ''}`, [{ v: true, label: 'OK', primary: true }], { tone: 'warn' });
 
-// ---------- Download → Save As ----------
 async function saveDownload(href, name) {
   let bytes;
-  try { bytes = new Uint8Array(await (await fetch(href)).arrayBuffer()); } catch (e) { showError('The file could not be made', e); return; } // read now: tools revoke the link soon
+  try { bytes = new Uint8Array(await (await fetch(href)).arrayBuffer()); } catch (e) { showError('The file could not be made', e, 'Choose Download again.'); return; } // read now: tools revoke the link soon
   const ext = extOf(name);
   const filters = ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : [];
   let path;
   try { path = await invoke('pick_save', { name, filters, dir: lastDir }); } catch (e) { showError('Save As did not open', e); return; }
   if (!path) { say('Not saved'); return; }
-  try { await writeBytes(path, bytes); lastDir = dirName(path); say(`Saved ${baseName(path)}`); } catch (e) { showError(`${baseName(path)} was not saved`, e); }
+  try { await writeBytes(path, bytes); lastDir = dirName(path); say(`Saved ${baseName(path)}`); } catch (e) { showError(`${baseName(path)} was not saved`, e, 'Choose Download again and save it in another folder, such as Documents.'); }
 }
 const isDownload = (a) => a.hasAttribute('download') && /^(blob|data):/i.test(a.href || '');
 const isWeb = (a) => /^(https?|mailto):/i.test(a.href || '') && !(a.href || '').startsWith(location.origin);
@@ -170,7 +170,7 @@ document.addEventListener('click', (e) => {
   if (isWeb(a)) { e.preventDefault(); invoke('open_external', { url: a.href }).catch((err) => showError('The link did not open', err)); }
 }, true);
 
-// ---------- window.open: web pages in the browser; a blank tab (print a PDF) as the default PDF app ----------
+// window.open: web pages go to the browser; a blank tab (print a PDF) becomes the default PDF app.
 async function openInDefaultApp(url, name = 'Print.pdf') {
   try {
     const blob = await (await fetch(url)).blob();
@@ -194,11 +194,11 @@ window.open = (url = '', target, features) => {
   return nativeOpen(url, target, features);
 };
 
-// ---------- Mac: print through a print window ----------
+// Mac: print through a print window.
 if (IS_MAC) {
   const printHtml = (doc) => {
     const html = `<!doctype html>${doc.documentElement.outerHTML}`;
-    invoke('print_html', { html, title: doc.title || document.title }).catch((e) => showError('Print did not open', e));
+    invoke('print_html', { html, title: doc.title || document.title }).catch((e) => showError('Print did not open', e, 'Choose Print again, or use Download and print the file from its own app.'));
   };
   const patch = (f) => { try { const w = f.contentWindow; if (w && !w.__deskPrint) { w.print = () => printHtml(w.document); w.__deskPrint = true; } } catch { /* another origin */ } };
   const watch = (n) => {
@@ -210,7 +210,6 @@ if (IS_MAC) {
   window.print = () => printHtml(document);
 }
 
-// ---------- start(): files from the system, closing, updates ----------
 let api = null;
 const waiting = []; let groupT = 0;
 // A multi-select right-click on Windows starts the app once per file: paths that arrive within 300 ms open together.
@@ -238,13 +237,13 @@ function versionLabel(v) {
   if (!m) return v || '';
   const d = new Date(+m[1], +m[2] - 1, +m[3]);
   const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  return +m[4] ? `${day}, build ${m[4]}` : `${day}, this computer's build`;
+  return +m[4] ? `${day}, build ${m[4]}` : `${day}, built on this computer`;
 }
 
 let checking = false;
 async function checkUpdate({ quiet }) {
   const up = T.updater; if (!up?.check || checking) { if (!quiet && !up?.check) say('Updates are not available in this build'); return; }
-  checking = true;
+  checking = true; let installing = false;
   try {
     const u = await up.check();
     if (!u) { if (!quiet) say('Finance Team Tools is up to date'); return; }
@@ -253,7 +252,7 @@ async function checkUpdate({ quiet }) {
       [{ v: false, label: 'Later' }, { v: true, label: 'Install and restart', primary: true }], { none: false });
     if (!go) return;
     if (api?.isDirty?.()) { say('Save your changes or keep them as a draft, then choose Check for updates again.', 7000); return; }
-    let got = 0; let total = 0;
+    let got = 0; let total = 0; installing = true;
     await u.downloadAndInstall((ev) => {
       if (ev.event === 'Started') total = ev.data?.contentLength || 0;
       if (ev.event === 'Progress') { got += ev.data?.chunkLength || 0; say(total ? `Downloading the update… ${Math.round((got / total) * 100)}%` : 'Downloading the update…', 0); }
@@ -261,7 +260,10 @@ async function checkUpdate({ quiet }) {
     });
     await T.process?.relaunch?.();
   } catch (e) {
-    if (!quiet) showError('The update check did not work', e); // offline or GitHub unreachable: quiet at launch
+    // Offline, GitHub unreachable or no release yet: silent at launch; the updater's raw text goes to the console.
+    console.warn('update check', e);
+    if (installing) { say('', 1); showError('The update did not install', 'Finance Team Tools is still on this version. Check the internet connection, then choose Check for updates again.'); }
+    else if (!quiet) showError('Could not check for updates', 'Finance Team Tools could not reach the update page. Check the internet connection and try again later. You can keep working on this version.');
   } finally { checking = false; }
 }
 
@@ -269,11 +271,12 @@ async function checkUpdate({ quiet }) {
 async function versionRow() {
   const box = document.querySelector('#lookPick .theme-pick'); if (!box || document.getElementById('deskVer')) return;
   let info = { version: '' }; try { info = await invoke('app_info'); } catch { /* old build */ }
+  const label = document.createElement('span'); label.className = 'pick-label'; label.textContent = 'Version';
   const row = document.createElement('div'); row.id = 'deskVer';
-  row.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px;color:var(--ink-2)';
-  row.innerHTML = `<span>Finance Team Tools ${versionLabel(info.version)}</span><button type="button" class="find-btn" style="width:auto;min-height:44px;padding:0 14px;margin:0">Check for updates</button>`;
+  row.style.cssText = 'display:grid;gap:8px;justify-items:start;font-size:13px;color:var(--ink-2)';
+  row.innerHTML = `<span>${versionLabel(info.version) || 'Finance Team Tools'}</span><button type="button" class="find-btn" style="width:auto;min-height:44px;padding:0 14px;margin:0">Check for updates</button>`;
   row.querySelector('button').onclick = () => checkUpdate({ quiet: false });
-  box.append(row);
+  box.append(label, row);
 }
 
 /**
@@ -284,7 +287,6 @@ export async function start(hooks) {
   window.__ftDesktop = { revive }; // md-files.js gives remembered handles their methods back
   document.documentElement.classList.add('desktop-app');
   versionRow();
-  // Closing the window with unsaved changes asks first.
   try {
     const win = T.window.getCurrentWindow();
     await win.onCloseRequested(async (e) => {

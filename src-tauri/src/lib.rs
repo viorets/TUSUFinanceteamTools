@@ -53,7 +53,6 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-// ---------- paths and the allow-list ----------
 
 /// An absolute path with no `..`, resolved to its real location. A file that does not exist yet (Save As, a new file
 /// in a granted folder) resolves through its folder.
@@ -128,7 +127,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     result
 }
 
-// ---------- raw request helpers (file bytes travel as raw IPC, not JSON) ----------
+// File bytes travel as raw IPC, not JSON.
 
 fn percent_decode(s: &str) -> Res<String> {
     let b = s.as_bytes();
@@ -165,7 +164,6 @@ fn body_bytes(req: &Request<'_>) -> Res<Vec<u8>> {
     }
 }
 
-// ---------- files from the system (right-click, Open with, Finder) ----------
 
 /// Grants and hands over files opened from the system: to the page if it is ready, else kept until it asks.
 fn hand_over(app: &AppHandle, paths: Vec<PathBuf>) {
@@ -199,7 +197,6 @@ fn take_opened_files(state: State<'_, AppState>) -> Vec<String> {
     std::mem::take(&mut o.waiting)
 }
 
-// ---------- file commands ----------
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -289,7 +286,7 @@ fn rename(from: String, to: String, state: State<'_, AppState>) -> Res<()> {
     fs::rename(&a, &b).map_err(err)
 }
 
-// ---------- dialogs (they grant what the user picks) ----------
+// Dialogs grant access to what the user picks.
 
 #[derive(Deserialize)]
 struct Filter {
@@ -377,7 +374,6 @@ async fn pick_save(app: AppHandle, state: State<'_, AppState>, name: String, fil
     Ok(Some(path_string(&p)))
 }
 
-// ---------- the system browser, default apps, print ----------
 
 #[tauri::command]
 fn open_external(app: AppHandle, url: String) -> Res<()> {
@@ -438,7 +434,6 @@ fn app_info(app: AppHandle) -> Info {
     Info { version: app.package_info().version.to_string(), os: std::env::consts::OS }
 }
 
-// ---------- the app ----------
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
