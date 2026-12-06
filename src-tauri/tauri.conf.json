@@ -48,7 +48,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU5OEY5MzI3MkI0N0YxMzcKUldRMzhVY3JKNU9QNmJ6RGpMdjYxaEpDL2pldjVBZ3p0Q3VPNXNjdjlsancvM3BwdW1kMkZyWmEK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU1M0ZBNTcyOUFCMUVEMjgKUldRbzdiR2FjcVUvNVNZWkk1MTh1bmtaQWNrdTRJMDlucUpmUnd4a24zclVCK0Z5ejNoSEJBRVYK",
       "endpoints": [
         "https://github.com/viorets/TUSUFinanceteamTools/releases/latest/download/latest.json"
       ],

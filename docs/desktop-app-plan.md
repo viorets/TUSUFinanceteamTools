@@ -232,7 +232,7 @@ Run on Windows (`cargo tauri dev`, then the installed build), and on Mac from th
 | 4. Right-click / Open with | Windows done | Windows: NSIS hooks, HKCU; installed and checked in the registry for all 11 types. Mac: `fileAssociations`, rank Alternate (check on the first CI `.dmg`) |
 | 5. Offline (vendor the CDN files) | done | own commit; `public/vendor/` (about 6.5 MB more, list in `vendor/README.txt`); pdf-markup and pdf-realtext fall back to the CDN for the Feedback site. The Markdown editor's exported .html still links Google Fonts, so the file keeps its fonts elsewhere |
 | 6. Release workflow | written | `.github/workflows/desktop-release.yml`: push to `main` (when merged) or *Run workflow* on any branch |
-| 7. Updates | key made | key pair made 6 Dec, private key in `%USERPROFILE%\.tauri\finance-team-tools.key` (no password, not in the repo or OneDrive), public key in `tauri.conf.json`. Owner: add the GitHub secrets and back up the key |
+| 7. Updates | key made | key pair made 6 Dec (remade with a password at 18:38), private key in `%USERPROFILE%\.tauri\finance-team-tools.key` (password-protected, password saved in Edge; not in the repo or OneDrive), public key in `tauri.conf.json`. Owner: add the GitHub secrets and back up the key |
 | Verification | see below | |
 
 ### Verification (6 Dec 2026, Windows 11)
