@@ -656,7 +656,7 @@ export function openMd(root, { download, zip }) {
   // else a new tab.
   async function openHandle(h, path = '', keep = false) {
     if (!(await allowed(h, 'read'))) { say(`The browser did not allow opening ${h.name}`); return; }
-    for (const d of docs) if (d.handle && await d.handle.isSameEntry(h)) { switchTo(d); say(`${d.path || d.name} is already open`); return; }
+    for (const d of docs) if (d.handle && await d.handle.isSameEntry(h)) { switchTo(d); say(`${d.path || d.name || h.name} is already open`); return; }
     const f = await readHandle(h);
     if (f.size > 5 * 1048576) { say(`${f.name} is over 5 MB: too large for the Markdown editor.`); return; }
     const untouched = !active.handle && !dirty && (ta.value === STARTER || !ta.value.trim()); // a draft stays in its own tab
