@@ -810,6 +810,7 @@ export function openMd(root, { download, zip }) {
   try { const k = localStorage.getItem('md-side'); if (k && !matchMedia('(max-width: 900px)').matches) openSide(k); } catch { /* closed */ }
   return {
     isDirty: () => dirty || docs.some((d) => d !== active && d.text !== d.saved),
+    openHandle, // the desktop app: a file opened from Explorer or Finder, saved back to it with Ctrl+S
     async open(n, text, note) { if (!newTab() && dirty && !await askBox('Changes not saved', 'The Markdown editor has changes that are not saved. Replace them?', { ok: 'Replace them' })) return false; load(n, text, note); drawTabs(); return true; },
     // Find in files: select a line (1-based) in the text and scroll it into view.
     goTo(line) {

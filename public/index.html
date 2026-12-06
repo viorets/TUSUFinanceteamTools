@@ -792,6 +792,9 @@
         import { viewControls } from './js/themes.js';
         import { jszip, xlsx } from './js/libs.js';
         import { openPalette } from './js/palette.js'; // small; loaded with the page so Ctrl/⌘+K opens at once and no typed letter is lost
+        // Desktop app (Finance Team Tools, Tauri) only: file pickers, Save As and right-click open, in place before any
+        // tool starts. The website never loads js/desktop.js.
+        const desktop = window.__TAURI__ ? await import('./js/desktop.js') : null;
         viewControls(document.getElementById('modePick'), document.getElementById('chartPick'), document.getElementById('wholeSite'));
         // The folded "Appearance and colours" row shows the chart colours in use (a copy of the picker's own strip).
         const lookNow = () => { const n = document.querySelector('#chartPick .chart-now'); if (n) document.getElementById('lookNow').innerHTML = n.innerHTML; };
@@ -1343,7 +1346,9 @@
             walk(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(walk))).observe(document.body, { childList: true, subtree: true });
         }
 
-        addEventListener('beforeunload', (e) => { if (editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty() || img?.isDirty()) e.preventDefault(); }); // only tools that have started can have changes
+        const anyDirty = () => !!(editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty() || img?.isDirty()); // only tools that have started can have changes
+        addEventListener('beforeunload', (e) => { if (anyDirty()) e.preventDefault(); });
+        desktop?.start({ openFiles, showById, startTool, isDirty: anyDirty });
     </script>
 </body>
 </html>

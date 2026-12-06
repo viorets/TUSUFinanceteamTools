@@ -56,8 +56,10 @@ export async function listFolder(dir) {
 const DB = 'tusu-md-handles'; const MAX = 10;
 const db = () => new Promise((res, rej) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('recent', { keyPath: 'id' }); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('recent', mode); const r = fn(t.objectStore('recent')); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); }); };
-/** [{ id, kind: 'file'|'folder', name, handle, at }], newest first. */
-export const recent = async () => { try { return ((await tx('readonly', (s) => s.getAll())) || []).sort((a, b) => b.at - a.at); } catch { return []; } };
+/** [{ id, kind: 'file'|'folder', name, handle, at }], newest first. In the desktop app a stored handle comes back as
+ * plain data (its path), so it gets its methods back (window.__ftDesktop, js/desktop.js). */
+const revive = (r) => (window.__ftDesktop ? { ...r, handle: window.__ftDesktop.revive(r.handle) } : r);
+export const recent = async () => { try { return ((await tx('readonly', (s) => s.getAll())) || []).map(revive).sort((a, b) => b.at - a.at); } catch { return []; } };
 export async function remember(handle, kind) {
   try {
     const all = await recent();
