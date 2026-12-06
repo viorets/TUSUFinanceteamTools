@@ -6,7 +6,8 @@ name: Desktop app release
 
 on:
   push:
-    branches: [main]
+    # desktop-app-only: releases from the app branch before it is merged (Run workflow only works once this file is on main).
+    branches: [main, desktop-app-only]
     paths: ['public/**', 'src-tauri/**', '.github/workflows/desktop-release.yml']
   workflow_dispatch:
 
