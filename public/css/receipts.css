@@ -1,0 +1,44 @@
+/* Receipt pack (js/receipt-pack.js): a row per receipt, its pages on the left and its fields on the right.
+   Uses the batch tools' layout (css/batch.css); the receipts stay white paper in dark mode. */
+.rp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rp-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+.rp-pics { display: grid; gap: 8px; align-content: start; justify-items: center; }
+.rp-pic { display: block; max-width: 130px; max-height: 180px; width: auto; height: auto; background: #fff; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.rp-body { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.rp-head b { font-family: var(--font-display); font-size: 16px; color: var(--ink); }
+.rp-meta { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.rp-acts { display: flex; gap: 6px; margin-left: auto; }
+.rp-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.rp-split { min-height: 40px; margin: 0; font-weight: 600; }
+.rp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.rp-f { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.rp-f label { margin: 0; font-size: 13px; color: var(--ink-2); }
+.rp-f input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--surface); color: var(--fg-color); font: inherit; font-size: 16px; }
+.rp-f input[data-key="amount"] { text-align: right; font-variant-numeric: tabular-nums; }
+/* A suggestion not yet confirmed: amber outline and the line it came from. */
+.rp-f input.rp-sug { border-color: #b8860b; box-shadow: 0 0 0 2px rgba(184, 134, 11, .25); }
+.rp-from { font-size: 13px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+.rp-none { font-style: italic; }
+.rp-ok { min-height: 32px; margin-left: 4px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--primary-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.rp-ok:hover { background: var(--tint); }
+.rp-ok:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rp-hint { font-size: 13px; color: var(--ink-2); min-height: 0; }
+.rp-hint:empty { display: none; }
+.rp-bad { color: var(--danger); }
+.rp-sum { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--tint); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-main { width: 100%; }
+.rp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.rp-two .gc-btn { margin: 0; }
+@media (max-width: 640px) {
+  .rp-row { grid-template-columns: minmax(0, 1fr); }
+  .rp-pics { grid-auto-flow: column; justify-content: start; overflow-x: auto; }
+  .rp-pic { max-height: 140px; }
+  .rp-fields { grid-template-columns: minmax(0, 1fr); }
+  .rp-acts { margin-left: 0; }
+}
+.rp-view { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 4px; touch-action: manipulation; }
+.rp-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The larger view, in the site's dialog: as big as the window allows. */
+.vt-modal:has(.rp-big) { max-width: min(900px, 94vw); }
+.rp-big { display: block; max-width: 100%; max-height: 70vh; margin: 8px auto 0; background: #fff; border-radius: 4px; }

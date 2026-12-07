@@ -23,7 +23,7 @@
 .hm-r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hm-r5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* An edited document: PDF, picture, Word, Excel, Markdown */
 .hm-last { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); margin-bottom: 0; }
-.hm-last.hm-r3 { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); } /* OCR, One PDF, Renamed files, then drafts */
+.hm-last.hm-r4 { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr); } /* OCR, One PDF, Renamed files, Receipt pack, then drafts */
 .hm-card { display: block; min-width: 0; padding: 10px 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
   color: inherit; text-decoration: none; box-shadow: 0 1px 2px rgba(0, 45, 55, .05); cursor: pointer; transition: border-color .18s ease-out; }
 .hm-card:hover, .hm-card:focus-visible { border-color: var(--border-strong); }

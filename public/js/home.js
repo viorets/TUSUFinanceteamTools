@@ -25,6 +25,7 @@ const ROWS = [
     ['ocr', 'ocrTool', 'Text from a scan', 'OCR of a PDF or photo · .txt, Word'],
     ['merge', 'mergeTool', 'One PDF', 'merge, order and turn pages'],
     ['rename', 'renameTool', 'Renamed files', 'by rules or a name list · ZIP'],
+    ['receipts', 'receiptsTool', 'Receipt pack', 'receipt photos and PDFs · evidence PDF and Excel register'],
   ]],
 ];
 const TOOL_OF = { xlsx: 'Excel', docx: 'Word', md: 'Markdown', pdf: 'PDF', image: 'Image' };

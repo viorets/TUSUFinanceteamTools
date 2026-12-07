@@ -60,6 +60,11 @@
       "file": "sign.svg",
       "source": "Claude (Opus 5.5), 2026-12-04",
       "prompt": "Same brief as the other cards: a white signing card with a grey signing line and ×, a dark-ink handwritten signature stroke, and a teal pen."
+    },
+    "receipts": {
+      "file": "receipts.svg",
+      "source": "Claude (Opus 5.5), 2026-12-07",
+      "prompt": "Same style as the other cards: two receipts with torn bottoms, an arrow, and a register grid with a tinted header and a total line."
     }
   }
 }

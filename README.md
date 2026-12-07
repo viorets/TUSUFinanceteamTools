@@ -14,14 +14,14 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
   - `.xls` and `.csv` → Chart from Excel (the Excel editor reads `.xlsx` only)
   - `.docx` → Word editor
   - `.md` and `.txt` → Markdown editor
-  - `.png`, `.jpg` and `.jpeg` → Image editor
+  - `.png`, `.jpg` and `.jpeg` → Image editor; several pictures (or pictures and PDFs) ask: **Make a receipt pack**, **Read text (OCR)** or **Mark up the first picture**
 - **Recent drafts** lists drafts saved on this device by PDF markup and the Image, Word, Excel and Markdown editors. **Continue** opens an Image, Word, Excel or Markdown draft directly; for a PDF draft it asks for the same PDF again (a PDF draft keeps the marks, not the file).
-- **Find a tool** (above the tool list, or Ctrl/⌘+K from anywhere) finds tools and a few actions by name, file type or job, in English or Thai: "merge", "pdf", "รวม", "chart example", "dark". In the Markdown editor's text, Ctrl/⌘+K still inserts a link.
+- **Find a tool** (above the tool list, or Ctrl/⌘+K from anywhere) finds tools and a few actions by name, file type or job, in English or Thai: "merge", "pdf", "รวม", "chart example", "dark". Each action has its own words ("compress pdf" → Make a scanned PDF smaller, "pdf to excel" → PDF tables to Excel, "check totals" → Check the totals in a PDF). In the Markdown editor's text, Ctrl/⌘+K still inserts a link.
 - The card pictures are files in `public/img/home/`, listed in `pictures.json`. To replace them, follow `handoff/codex-home-pictures.md`.
 - **Appearance** at the top of the Tools bar opens light or dark, Chart colours and "Use for the whole site". It stays folded, showing the colours in use, so every tool fits in the bar on a laptop and an iPad.
 
 ### Chart from Excel
-- Open an `.xlsx`, `.xls` or `.csv` file (first sheet; the first row holds the column names), or **Try an example** (a monthly budget and actual)
+- Open an `.xlsx`, `.xls` or `.csv` file (the first row of the sheet holds the column names), or **Try an example** (a monthly budget and actual). A workbook with several sheets shows a **Sheet** list and starts on the first sheet with two or more columns, so a cover sheet is skipped; **Open in Chart from Excel** in the Excel editor takes the sheet on screen
 - Options in three groups: **Data** (chart type, categories, values, second values drawn over the first, filter rows), **Style** (colours, gradient, dashed grid lines) and **Text** (font, value labels, label and legend size and colour); Style and Text stay folded until opened
 - **Download SVG** sits above the chart; on iPad and narrow windows the chart comes first and the options under it
 - Text categories (months, weeks, names) keep the order of the rows in the file; numbers are sorted. Bar, pie and treemap sort largest first
@@ -55,7 +55,7 @@ Browser-based data tools for the TUSU finance team. Turn an Excel file into a ch
 
 ### PDF editing
 - Open a PDF (up to 100 MB; above 12 MB the status line warns that iPad Safari may run short of memory and saving is slow) from the card or by dropping it on the page
-- **Edit text**: click a paragraph of the PDF (or a table cell line) and type over it. It opens in place with the nearest site font (the same font when the site has it), its size, line spacing and colour (taken from the page); a centred line stays centred and a right-aligned one (a signature block, a date line) keeps its right edge; the original is covered on screen. In the downloaded PDF the old words are **removed** from the page's drawing instructions (`public/js/pdf-redact.js`), so search and copy find only the new text, and the new text is written as real text with the same line breaks as on screen. Text inside form XObjects (Word headers, stamps, pages placed in pages) is removed too, through a copy of the form used by that page only; only text drawn some other way is covered, and the status line says so. While the tool is on, a caution line in the tool bar says that the text below an edit does not move; an edit that needs more room than the original gets an amber outline. Emptying an edit deletes the paragraph. **Edit / Markup** (beside the caution line): Edit keeps new text in the paragraph's own format; Markup types new text in your text colour (the toolbar's), so changes stand out on screen and in the PDF (each run keeps its own colour); the choice is kept in this browser
+- **Edit text**: click a paragraph of the PDF (or a table cell line) and type over it. It opens in place with the nearest site font (the same font when the site has it), its size, line spacing and colour (taken from the page); a centred line stays centred and a right-aligned one (a signature block, a date line) keeps its right edge; the original is covered on screen. In the downloaded PDF the old words are **removed** from the page's drawing instructions (`public/js/pdf-redact.js`), and the replaced instructions are dropped from the file before it is saved, so search and copy find only the new text and the old words are not left inside the file, and the new text is written as real text with the same line breaks as on screen. Text inside form XObjects (Word headers, stamps, pages placed in pages) is removed too, through a copy of the form used by that page only; only text drawn some other way is covered, and the status line says so. While the tool is on, a caution line in the tool bar says that the text below an edit does not move; an edit that needs more room than the original gets an amber outline. Emptying an edit deletes the paragraph. **Edit / Markup** (beside the caution line): Edit keeps new text in the paragraph's own format; Markup types new text in your text colour (the toolbar's), so changes stand out on screen and in the PDF (each run keeps its own colour); the choice is kept in this browser
 - **Scanned pages**: clicking a page without text reads it by OCR (once), then its lines and paragraphs edit the same way (in Sarabun); the scan under an edit is covered with the paper's colour and the new text is real text. OCR lines are tidied first: pieces of marks that detection cuts off a line are dropped, the boxes of one line share its size and baseline, and an uneven scan's lines still join into their paragraphs
 - Tools: text box (Thai supported; LINE Seed Sans TH, Noto Sans Thai, Sarabun, TH Sarabun New, TH SarabunPSK, EucrosiaUPC, Times New Roman, Arial or Georgia), highlight text, draw, line, arrow, rectangle, table, stamp and sign
 - **Stamp and sign**: **Add image…** (PNG or JPG), **Paste** (a picture copied from Photos, LINE or a screenshot; or Ctrl/⌘+V while Sign is chosen) or **Create…** (draw a signature, or clean up a photo of one, in the Signature Creator's box), then tap the page; the image goes there 120 pt on its longer side and is picked, so it can be dragged and resized by its corner handle like other marks. **White background see-through** (on by default, kept in this browser) fades near-white pixels, so a signature photographed on paper sits on the page like ink. Images are kept at most 800 px on their longer side. The last 12 images are kept as **recent images** in this browser only (IndexedDB `tusu-stamps`), with every signature saved in the Signature Creator (those are never dropped to make room); × removes one. In the PDF each image is embedded once, however often it is placed (pdf-lib `embedPng` / `embedJpg`)
@@ -177,6 +177,14 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 - **Download renamed (ZIP)**: renamed copies in one ZIP, in every browser; the original files are unchanged
 - **Open folder to rename in place** (Chrome and Edge only): renames the files in that folder (through temporary names, so swapping two names works); **Undo renaming** puts the old names back while the page is open. Safari cannot change files on disk, so there it is the ZIP
 
+### Receipt pack
+- Receipt photos (PNG, JPG) and PDFs → one **evidence PDF** and an Excel **register**. Add them here, drop them on the page, or drop several pictures on Start and choose **Make a receipt pack**. Nothing is uploaded
+- One row per receipt, in the order of the PDF: **move up / down**, **turn** a quarter turn, **remove**; a PDF with one receipt a page splits with **One receipt per page**, and **Join to receipt n** puts a receipt's pages after the one above. Click a page to see it larger
+- Each row has **Date**, **Vendor**, **Amount (฿)** and **Note**. **Read the receipts** reads each one (the PDF's own text, else OCR on this device, the right way up after turning) and suggests the **total** and the **date** with the line it came from. A total line wins over subtotal, VAT, cash and change lines; when two total lines or two dates disagree nothing is suggested and the row says why. A suggestion keeps an amber outline until it is **confirmed** or typed over
+- Dates in Thai and English: 07/12/2569, 7 ธ.ค. 69, ๗ ธันวาคม ๒๕๖๙, 07 Dec 2026, 2026-12-07; two-digit years 50–99 are Buddhist era. The date is kept as written and shown as a day ("= 7 Dec 2026")
+- **Download**: the ZIP holds both files; or each alone. The PDF has the receipts in this order (photos on A4, turned to suit) with "Page n of N". The register (sheet "Register") has No., Date as written, Date (an Excel date), Vendor, Amount (THB, `#,##0.00`), Pages in the PDF, File, Note, Checked, and a `SUM` row. Unconfirmed suggestions are named before the download
+- Limits: the vendor is typed; a turned page of a scanned PDF is read as it was scanned
+
 ### Markdown editing
 - Write Markdown on the left, see the formatted page on the right (or text only / preview only); scroll stays in step
 - Ribbon: paragraph and heading styles, bold, italic, strikethrough, inline code, bullets, numbering, checklists, quotes, indent, links, images, tables, code blocks, divider; find and replace
@@ -227,6 +235,7 @@ public/css/markup.css               # PDF editor styles
 public/js/gantt.js                  # Gantt Chart Creator (layout → SVG and PNG)
 public/css/gantt.css                # Gantt Chart Creator styles
 public/css/batch.css                # Organise PDFs and Rename files styles
+public/css/receipts.css             # Receipt pack styles
 public/js/signatures.js             # kept signatures and stamps (IndexedDB tusu-stamps), paper see-through, trim to the ink, clipboard pictures
 public/js/sign-create.js            # Signature Creator: the drawing and photo pad, the tool (#sign) and the box from Sign
 public/css/sign.css                 # Signature Creator styles
@@ -267,6 +276,8 @@ public/js/xlsx-relock.js            # puts sheet protection back after saving (f
 public/js/pdf-merge.js              # Organise PDFs (pdf.js thumbnails, pdf-lib copyPages; split, Download these)
 public/js/pdf-pages.js              # Organise PDFs: split plan, page numbers as real text, scans drawn again smaller
 public/js/batch-rename.js           # Rename files (rules, presets, ZIP, rename in place)
+public/js/receipt-pack.js           # Receipt pack (rows, OCR suggestions, evidence PDF, Excel register)
+public/js/receipt-read.js           # suggested total and date from a receipt's lines (pure functions)
 public/js/docx-edit.js              # Word editor (JSZip; edits word/document.xml, headers and footers; pages)
 public/css/office-edit.css          # Excel and Word editor styles
 public/fonts/LINESeedSansTH_Rg.ttf  # text box font (SIL Open Font License)

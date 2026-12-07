@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="css/view-tools.css">
     <link rel="stylesheet" href="css/gantt.css">
     <link rel="stylesheet" href="css/batch.css">
+    <link rel="stylesheet" href="css/receipts.css">
     <link rel="stylesheet" href="css/sign.css">
     <link rel="stylesheet" href="css/md-edit.css">
     <link rel="stylesheet" href="css/home.css">
@@ -510,6 +511,7 @@
             <span class="tab-group" aria-hidden="true">Batch</span>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="mergeTool" onclick="switchTab('mergeTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/><path d="M14 7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-5"/><path d="M10 10h6M13 7v6"/></svg><span>Organise PDFs</span></button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="renameTool" onclick="switchTab('renameTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h9"/><path d="m15.5 18.5 5-5-2-2-5 5-.6 2.6z"/></svg><span>Rename files</span></button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="receiptsTool" onclick="switchTab('receiptsTool', this)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg><span>Receipt pack</span></button>
         </div>
     </nav>
     <main class="app-main" id="main" tabindex="-1">
@@ -720,6 +722,7 @@
     <!-- TOOL 9: RENAME FILES (js/batch-rename.js)  -->
     <!-- ========================================== -->
     <div id="renameTool" class="tool-view"></div>
+    <div id="receiptsTool" class="tool-view"></div>
 
     </main>
     </div>
@@ -1196,6 +1199,7 @@
             compareTool: () => import('./js/compare.js').then((m) => m.openCompare($('compareTool'), { download })),
             mergeTool: () => import('./js/pdf-merge.js').then((m) => m.openPdfMerge($('mergeTool'), { download, openIn })),
             renameTool: () => import('./js/batch-rename.js').then((m) => m.openBatchRename($('renameTool'), { download })),
+            receiptsTool: () => import('./js/receipt-pack.js').then((m) => m.openReceiptPack($('receiptsTool'), { download, jszip: zipLib })),
             signTool: () => import('./js/sign-create.js').then((m) => m.openSignCreator($('signTool'), { download, openTool: showById })),
         };
         const started = {};
@@ -1244,9 +1248,10 @@
                 const pics = files.filter((f) => PICS.includes(ext(f)));
                 if (pics.length && files.every((f) => PICS.includes(ext(f)) || ext(f) === 'pdf')) {
                     const ocrOk = files.every((f) => ext(f) !== 'heic' && ext(f) !== 'heif');
-                    const go = await noticeBox(`${files.length} files`, `<p>${ocrOk ? 'Read the text of all of them, or mark up the first picture.' : 'HEIC photos can only be marked up here (one at a time). Save them as JPG to read their text.'}</p>`,
-                        [{ v: 'mark', label: 'Mark up the first picture' }, ...(ocrOk ? [{ v: 'ocr', label: 'Read text (OCR)', primary: true }] : [])]);
+                    const go = await noticeBox(`${files.length} files`, `<p>${ocrOk ? 'Receipts? Make a receipt pack: one evidence PDF and an Excel register. Or read the text of all of them, or mark up the first picture.' : 'HEIC photos can only be marked up here (one at a time). Save them as JPG to read their text.'}</p>`,
+                        [{ v: 'mark', label: 'Mark up the first picture' }, ...(ocrOk ? [{ v: 'ocr', label: 'Read text (OCR)' }, { v: 'receipts', label: 'Make a receipt pack', primary: true }] : [])]);
                     if (go === 'ocr') { showById('ocrTool'); (await startTool('ocrTool'))?.addFiles(files); }
+                    if (go === 'receipts') { showById('receiptsTool'); (await startTool('receiptsTool'))?.addFiles(files); }
                     if (go === 'mark') await openFiles([pics[0]]);
                     return;
                 }
@@ -1311,6 +1316,7 @@
             compareTool: ['Two versions side by side: what changed in a budget or a document', 'compare diff versions changes track เปรียบเทียบ ฉบับ แก้ไข'],
             mergeTool: ['Merge, split, page numbers, smaller scans', 'merge combine join split extract page numbers compress smaller organise organize รวม แยก เลขหน้า ย่อ pdf'],
             renameTool: ['Many files renamed by rules or a list', 'rename batch files เปลี่ยนชื่อ'],
+            receiptsTool: ['Receipt photos and PDFs → one evidence PDF and an Excel register', 'receipt receipts evidence register expense bill invoice reimbursement ใบเสร็จ ใบเสร็จรับเงิน หลักฐาน เบิก ทะเบียน ค่าใช้จ่าย'],
             signTool: ['Draw a signature, or clean up a photo of one, for Sign in the editors', 'signature sign draw autograph stamp png ลายเซ็น เซ็น ลงชื่อ วาด'],
         };
         const click = (sel) => () => document.querySelector(sel)?.click();
