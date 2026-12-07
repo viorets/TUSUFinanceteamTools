@@ -136,7 +136,7 @@ export function openChart(root) {
     // Rows (one object per row, keyed by the first row's names) from a file or the example: fields, filters, chart.
     function loadRows(rows, label) {
         rows = rows.filter(r => Object.values(r).some(v => v !== '' && v != null));
-        if (!rows.length) { chartStatus(`${label}: the first sheet has no rows under its column names.`, true); return false; }
+        if (!rows.length) { chartStatus(`${label}: this sheet has no rows under its column names.`, true); return false; }
         rawData = rows; filteredData = [...rawData]; columns = Object.keys(rawData[0]);
         if (columns.length < 2) { chartStatus(`${label}: a chart needs at least two columns (names and values); this sheet has one.`, true); return false; }
         [xAxisSelect, yAxisSelect, yAxis2Select].forEach(s => { s.disabled = false; });
@@ -148,7 +148,17 @@ export function openChart(root) {
     }
     const ACCEPT = ['.xlsx', '.xls', '.csv']; const WHAT = 'Excel or CSV files (.xlsx, .xls, .csv)';
     function handleFileUpload(event) { const file = event.target.files[0]; event.target.value = ''; if (file) openFile(file); }
-    async function openFile(file) {
+    // A workbook with several sheets: the sheet asked for (the Excel editor's open sheet), else the first sheet that has
+    // rows under two or more column names. The Sheet list beside the file name switches sheets.
+    const sheetPick = $('cxSheet'); let book = null; let bookName = ''; let XL = null;
+    const rowsOf = (name) => XL.utils.sheet_to_json(book.Sheets[name]);
+    const usable = (name) => { try { const r = rowsOf(name).filter((x) => Object.values(x).some((v) => v !== '' && v != null)); return r.length && Object.keys(r[0]).length > 1; } catch { return false; } };
+    function showSheet(name) {
+        sheetPick.value = name;
+        loadRows(rowsOf(name), book.SheetNames.length > 1 ? `${bookName} · ${name}` : bookName);
+    }
+    sheetPick.addEventListener('change', () => { if (book) showSheet(sheetPick.value); });
+    async function openFile(file, want = '') {
         if (!fileOk(file, ACCEPT)) { chartStatus(notOurs(file, WHAT), true); return; }
         chartStatus(`Opening ${file.name}…`);
         let XLSX, buf;
@@ -156,9 +166,11 @@ export function openChart(root) {
         try { buf = await file.arrayBuffer(); } catch { chartStatus(`${file.name} could not be read. Try saving it again, then open it once more.`, true); return; }
         try {
             const workbook = XLSX.read(new Uint8Array(buf), { type: 'array' });
-            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-            if (!worksheet) throw new Error('no sheet');
-            loadRows(XLSX.utils.sheet_to_json(worksheet), file.name);
+            if (!workbook.SheetNames.length) throw new Error('no sheet');
+            book = workbook; bookName = file.name; XL = XLSX;
+            const names = workbook.SheetNames;
+            sheetPick.replaceChildren(...names.map((n) => new Option(n, n))); sheetPick.hidden = names.length < 2;
+            showSheet(names.includes(want) ? want : names.find(usable) || names[0]);
         } catch (err) {
             console.warn(err);
             chartStatus(`${file.name} is not an Excel or CSV file this tool can read. Open an .xlsx, .xls or .csv file.`, true);
@@ -501,5 +513,5 @@ export function openChart(root) {
     applyTheme(currentTheme());
     addEventListener('site-theme', (e) => applyTheme(e.detail));
     root.querySelectorAll('input[type="color"]').forEach(pairHex);
-    return {};
+    return { openFile };
 }

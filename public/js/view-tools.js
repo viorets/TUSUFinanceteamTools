@@ -343,7 +343,7 @@ export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found
   if (actions.length) el.querySelector('.vt-find-acts').append(...actions);
   host.replaceChildren(el);
   const list = el.querySelector('.vt-find-list'); const kindsEl = el.querySelector('.vt-find-kinds'); const q = el.querySelector('.vt-find-q');
-  let items = []; let kind = 'all';
+  let items = []; let kind = 'all'; const empty0 = empty;
   const draw = () => {
     const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const shown = items.filter((it) => (kind === 'all' || it.kind === kind) && words.every((w) => `${it.group} ${it.text} ${it.detail || ''}`.toLowerCase().includes(w)));
@@ -370,7 +370,8 @@ export function findingsPanel(host, { title = 'Findings', empty = 'Nothing found
     const all = [...list.querySelectorAll('.vt-find-i')]; const i = all.indexOf(document.activeElement); if (i < 0) return;
     e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
   };
-  const set = (next, note = '') => { items = next || []; const n = el.querySelector('.vt-find-note'); n.textContent = note; n.hidden = !note; drawKinds(); draw(); };
+  // emptyText: what an empty list says this time (default: the panel's `empty`), e.g. when nothing could be checked.
+  const set = (next, note = '', emptyText = null) => { empty = emptyText ?? empty0; items = next || []; const n = el.querySelector('.vt-find-note'); n.textContent = note; n.hidden = !note; drawKinds(); draw(); };
   set([]);
   return { set, clear: () => set([]) };
 }

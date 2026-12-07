@@ -1073,6 +1073,7 @@ export async function openXlsxEditor(root, bytes) {
       return out;
     },
     print: () => printPdf(),
+    sheetName: () => ws.name, // the sheet on screen (Open in Chart from Excel takes this one)
     // Find in files: show a cell ("B12") on a sheet, selected.
     goTo(sheet, cell) {
       const i = wb.worksheets.findIndex((s) => s.name === sheet); if (i >= 0 && wb.worksheets[i] !== ws) showSheet(i);

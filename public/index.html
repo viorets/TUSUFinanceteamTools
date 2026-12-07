@@ -327,6 +327,7 @@
         .cx-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
         .cx-file-name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--ink-2); }
         .cx-file .gc-btn { min-height: 44px; margin: 0; }
+        .cx-sheet { width: 100%; margin-top: 8px; }
         .cx-sub { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
         .cx-muted { margin: 0; font-size: 13px; color: var(--ink-2); }
         .control-row > .control-group { min-width: 0; }
@@ -527,8 +528,9 @@
                 <div class="control-group">
                     <span class="cx-label" id="cxFileLabel">Excel or CSV file</span>
                     <div class="cx-file"><span class="cx-file-name" id="cxFileName" aria-describedby="cxFileLabel">No file yet</span><button type="button" class="gc-btn" id="cxOpen">Open a file…</button></div>
+                    <select id="cxSheet" class="cx-sheet" aria-label="Sheet" hidden></select>
                     <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
-                    <p class="help-text cx-hint">First sheet; the first row holds the column names.</p>
+                    <p class="help-text cx-hint">The first row of the sheet holds the column names.</p>
                 </div>
                 <div class="control-group">
                     <label for="chartType">Chart type</label>
@@ -810,6 +812,7 @@
             setTimeout(() => URL.revokeObjectURL(a.href), 60000); // iPad Safari reads the file after its download prompt
         };
         let editor = null; let fileName = ''; let draftKey = ''; let pdfLocked = false;
+        let pdfThen = null; // Find a tool: a Download as format (or check) to run once the chosen PDF is open
         // A PDF locked by its author (it opens without a password, but changes are not allowed) has an /Encrypt entry
         // in its trailer. pdf-lib cannot write such a file, so a marked copy cannot be downloaded; marking on screen,
         // drafts and Word/Markdown still work.
@@ -842,6 +845,7 @@
                 barActions($('pdfEditor'), 'mk', { open: () => $('pdfFileInput').click(), draft: pdfDraft, download: pdfDownload, more: nf ? [PDF_FORMATS[0], PDF_FLAT, ...PDF_FORMATS.slice(1)] : PDF_FORMATS, tips: TIPS.pdf });
                 addCheckButton();
                 if (at?.page) editor.goTo(at.page, at.find); // the match is marked on the page for a moment
+                if (pdfThen) { const fmt = pdfThen; pdfThen = null; pdfDownload(fmt); }
                 if (pdfLocked) lockedNotice(f.name).then(() => fontCaution(editor.doc, f.name)).catch((err) => console.warn('font check', err));
                 else fontCaution(editor.doc, f.name).catch((err) => console.warn('font check', err));
             } catch (err) {
@@ -1027,7 +1031,8 @@
             r.ocred.forEach((n) => items.push({ kind: 'info', group: `Page ${n}`, page: n, text: 'Read by OCR: check the figures by eye', detail: 'This page is a picture, or its Thai text is damaged, so its figures were read from the picture and a digit can be misread.' }));
             items.sort((a, b) => a.page - b.page);
             const figs = r.texts.flatMap((t, i) => figureList(t).map((f) => `${i + 1}\t${f}`));
-            panel.set(items, tbs.length ? `${tbs.length} table${tbs.length > 1 ? 's' : ''} on ${r.pages} page${r.pages > 1 ? 's' : ''} checked.` : `No tables found on ${r.pages} page${r.pages > 1 ? 's' : ''}; amounts in words were checked.`);
+            panel.set(items, tbs.length ? `${tbs.length} table${tbs.length > 1 ? 's' : ''} on ${r.pages} page${r.pages > 1 ? 's' : ''} checked.` : `No tables found on ${r.pages} page${r.pages > 1 ? 's' : ''}; amounts in words were checked.`,
+                tbs.length ? null : 'No totals to check: no tables were found.');
             copy.textContent = `Copy every figure (${figs.length.toLocaleString()})`; copy.disabled = !figs.length;
             copy.onclick = async () => {
                 try { await navigator.clipboard.writeText(`Page\tFigure\n${figs.join('\n')}`); status(`${figs.length.toLocaleString()} figures copied, one per line with its page number. Paste them into Excel.`); }
@@ -1087,7 +1092,7 @@
             ['tsv', 'Tab-separated (.tsv)', 'This sheet, as shown'], ['utf16', 'Unicode text (.txt)', 'This sheet, tab-separated, UTF-16'],
             ['json', 'JSON (.json)', 'This sheet, header row as keys'], ['html', 'Web page (.html)', 'This sheet as a table'],
             ['pdf', 'PDF or print…', 'Choose the sheets, orientation and fit'],
-            ['chart', 'Open in Chart from Excel', 'The first sheet, edits included, as a chart'], ['wordtable', 'Open in Word table', 'A sheet, edits included, as a formatted Word table']];
+            ['chart', 'Open in Chart from Excel', 'This sheet, edits included, as a chart'], ['wordtable', 'Open in Word table', 'A sheet, edits included, as a formatted Word table']];
         // What an opened file has that the editor does not keep or show, from the file's own parts list (a .xlsx or
         // .docx is a zip): told once, in the status line, when the file opens.
         const zipLib = jszip;
@@ -1118,7 +1123,11 @@
                 try {
                     const base = name.replace(/\.[^.]+$/, '');
                     if (fmt === 'pdf') { say(''); office[kind].print(); return; }
-                    if (fmt === 'chart' || fmt === 'wordtable') { const out = await office[kind].save(); await openIn(fmt, new File([out], `${base}.xlsx`, { type: mime })); return; }
+                    if (fmt === 'chart') { // the sheet open in the editor, not the workbook's first
+                        const sheet = office[kind].sheetName?.() || ''; const out = await office[kind].save(); showById('svgTool');
+                        let c; try { c = await startTool('svgTool'); } catch { return; } await c.openFile(new File([out], `${base}.xlsx`, { type: mime }), sheet); return;
+                    }
+                    if (fmt === 'wordtable') { const out = await office[kind].save(); await openIn(fmt, new File([out], `${base}.xlsx`, { type: mime })); return; }
                     if (fmt !== kind) {
                         const x = office[kind].exportAs(fmt);
                         download(x.data, `${base} - ${x.sheet}.${x.ext}`.replace(/[\\/:*?"<>|]/g, '_'), x.mime);
@@ -1222,6 +1231,7 @@
             try { await startTool(tool); } catch { return false; } // startTool has said so
             const input = $(id); if (!input) return false; feed(input, [file]); return true;
         }
+        const PICS = ['png', 'jpg', 'jpeg', 'heic', 'heif'];
         const OPENS = '<p>The tools open PDF, Excel (.xlsx, .xls, .csv), Word (.docx), Markdown and text files, and PNG and JPG pictures.</p>';
         async function openFiles(files) {
             if (files.length > 1) {
@@ -1230,7 +1240,20 @@
                 if (two === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); return; }
                 if (pdfs && files.length === 2 && two !== 'merge') return; // closed: nothing opens
                 if (pdfs) { showById('mergeTool'); (await startTool('mergeTool'))?.addFiles(files); return; }
-                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Organise PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(files.length === 2 ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
+                // Pictures (with or without PDFs): photos of receipts or pages, so reading their text comes first.
+                const pics = files.filter((f) => PICS.includes(ext(f)));
+                if (pics.length && files.every((f) => PICS.includes(ext(f)) || ext(f) === 'pdf')) {
+                    const ocrOk = files.every((f) => ext(f) !== 'heic' && ext(f) !== 'heif');
+                    const go = await noticeBox(`${files.length} files`, `<p>${ocrOk ? 'Read the text of all of them, or mark up the first picture.' : 'HEIC photos can only be marked up here (one at a time). Save them as JPG to read their text.'}</p>`,
+                        [{ v: 'mark', label: 'Mark up the first picture' }, ...(ocrOk ? [{ v: 'ocr', label: 'Read text (OCR)', primary: true }] : [])]);
+                    if (go === 'ocr') { showById('ocrTool'); (await startTool('ocrTool'))?.addFiles(files); }
+                    if (go === 'mark') await openFiles([pics[0]]);
+                    return;
+                }
+                // Compare takes two documents or two spreadsheets, not pictures.
+                const kind = (f) => (['xlsx', 'xlsm', 'xls', 'csv'].includes(ext(f)) ? 'sheet' : ['pdf', 'docx', 'md', 'markdown', 'txt'].includes(ext(f)) ? 'text' : null);
+                const pair = files.length === 2 && kind(files[0]) && kind(files[0]) === kind(files[1]);
+                const go = await noticeBox('Open one file at a time', `<p>Several PDFs open together in Organise PDFs. Other files open one at a time; to search many files, use Find in files, and to rename them, Rename files.</p>${OPENS}`, [...(pair ? [{ v: 'compare', label: 'Compare these two' }] : []), { v: 'find', label: 'Find in these files' }, { v: true, label: 'OK', primary: true }]);
                 if (go === 'find') { showById('findTool'); (await startTool('findTool'))?.addFiles(files); }
                 if (go === 'compare') { const [x, y] = [...files].sort((p, q) => p.lastModified - q.lastModified); showById('compareTool'); (await startTool('compareTool'))?.setFiles(x, y); }
                 return;
@@ -1292,6 +1315,8 @@
         };
         const click = (sel) => () => document.querySelector(sel)?.click();
         const then = (id, fn) => () => { showById(id); startTool(id).then(fn, () => {}); };
+        const pdfThenRun = (fmt) => () => { pdfThen = fmt; showById('pdfTool'); $('pdfFileInput').click(); };
+        $('pdfFileInput').addEventListener('cancel', () => { pdfThen = null; });
         const PAL_ACTIONS = [
             ['Chart from Excel: try the example', 'A monthly budget and actual', 'svgTool', then('svgTool', click('#chartExample'))],
             ['Gantt chart: load the example tasks', 'Replaces the tasks in the table, after asking', 'ganttTool', then('ganttTool', click('#gcExample'))],
@@ -1303,9 +1328,13 @@
             ['Markdown editor: new document', 'Asks first if there are unsaved changes', 'mdTool', then('mdTool', click('#md-f-new'))],
             ['OCR: read text from a scan or photo…', 'PDF, PNG or JPG; several at once', 'ocrTool', then('ocrTool', () => document.querySelector('#ocrTool .vt-open .action-btn')?.click())],
             ['Find in files: add a folder…', 'Search every PDF, Word, Excel and text file in it', 'findTool', then('findTool', click('#ffDir'))],
-            ['Organise PDFs: add PDFs…', 'Merge, split, number pages or make scans smaller', 'mergeTool', then('mergeTool', click('#mgFiles'))],
-            ['Split a PDF…', 'Organise PDFs: one PDF into several', 'mergeTool', then('mergeTool', () => { const s = document.querySelector('#mgSplit'); s.value = 'ranges'; s.dispatchEvent(new Event('change')); click('#mgFiles')(); })],
-            ['Add page numbers…', 'Organise PDFs: numbers written as text', 'mergeTool', then('mergeTool', () => { const c = document.querySelector('#mgNum'); c.checked = true; c.dispatchEvent(new Event('change')); click('#mgFiles')(); })],
+            ['PDF tables to Excel…', 'Choose a PDF: each of its tables on a sheet of an .xlsx', 'pdfTool', pdfThenRun('xlsx'), 'pdf to excel xlsx tables table convert export ตาราง แปลง เอ็กเซล'],
+            ['Check the totals in a PDF…', 'Choose a PDF: its totals added up again, amounts in words compared', 'pdfTool', pdfThenRun('check'), 'check totals numbers sum verify pdf ตรวจ ยอดรวม ตัวเลข'],
+            ['PDF to Word…', 'Choose a PDF: its text as a .docx with headings, lists and tables', 'pdfTool', pdfThenRun('docx'), 'pdf to word docx convert แปลง เวิร์ด'],
+            ['Merge PDFs…', 'Organise PDFs: several PDFs into one', 'mergeTool', then('mergeTool', click('#mgFiles')), 'merge combine join pdf รวม'],
+            ['Split a PDF…', 'Organise PDFs: one PDF into several', 'mergeTool', then('mergeTool', () => { const s = document.querySelector('#mgSplit'); s.value = 'ranges'; s.dispatchEvent(new Event('change')); click('#mgFiles')(); }), 'split extract separate pages pdf แยก'],
+            ['Add page numbers…', 'Organise PDFs: numbers written as text', 'mergeTool', then('mergeTool', () => { const c = document.querySelector('#mgNum'); c.checked = true; c.dispatchEvent(new Event('change')); click('#mgFiles')(); }), 'page numbers numbering pdf เลขหน้า'],
+            ['Make a scanned PDF smaller…', 'Organise PDFs: scanned pages saved smaller', 'mergeTool', then('mergeTool', () => { const c = document.querySelector('#mgShrink'); c.checked = true; c.dispatchEvent(new Event('change')); click('#mgFiles')(); }), 'compress smaller reduce shrink size scan pdf ย่อ ลดขนาด'],
             ['Appearance: dark', 'Dark mode for the whole site', null, click('#modePick input[value="dark"]')],
             ['Appearance: light', 'Light mode for the whole site', null, click('#modePick input[value="light"]')],
             ['Appearance: follow this device', 'Light or dark as the device is set', null, click('#modePick input[value="auto"]')],
@@ -1316,7 +1345,7 @@
                 const id = b.getAttribute('aria-controls'); const [note, keys] = PAL_TOOLS[id] || ['', ''];
                 return { group: 'Tools', name: b.querySelector('span').textContent, note, keys, icon: icon(b), run: () => showById(id) };
             });
-            const acts = PAL_ACTIONS.map(([name, note, id, run]) => ({ group: 'Actions', name, note, keys: PAL_TOOLS[id]?.[1] || 'theme mode โหมด มืด สว่าง', icon: icon(document.querySelector(`.tab-btn[aria-controls="${id}"]`)), run }));
+            const acts = PAL_ACTIONS.map(([name, note, id, run, keys]) => ({ group: 'Actions', name, note, keys: keys || PAL_TOOLS[id]?.[1] || 'theme mode โหมด มืด สว่าง', icon: icon(document.querySelector(`.tab-btn[aria-controls="${id}"]`)), run }));
             return [...tools, ...acts];
         }
         const findPalette = (opener) => openPalette(paletteItems(), opener);

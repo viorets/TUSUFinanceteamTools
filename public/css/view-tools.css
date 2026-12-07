@@ -9,6 +9,8 @@
 .vt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .vt-zoom { display: inline-grid; grid-template-columns: 40px minmax(56px, 1fr) 40px; gap: 4px; }
 .vt-acts { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 40px; gap: 4px; }
+/* Narrow screens: the buttons wrap onto a second row instead of running off the right edge (Tips was cut off at 390 px). */
+@media (max-width: 520px) { .vt-acts { display: inline-flex; flex-wrap: wrap; max-width: 100%; } .vt-acts button { flex: 0 0 40px; } }
 /* Download format menu (Excel): opens under the bar's Download button, also in full screen. */
 .vt-menu { position: fixed; z-index: 1000; display: grid; box-sizing: border-box; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); padding: 6px; border-radius: 12px; }
 .vt-menu[hidden] { display: none; }
