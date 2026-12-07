@@ -20,6 +20,8 @@
 .mk-tools { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 22px; background: var(--tint, rgba(43, 171, 194, .12)); }
 .mk-bar button { border: 0; font: inherit; font-size: 14px; min-height: 40px; padding: 6px 14px; border-radius: 980px; cursor: pointer; color: var(--ink, #1d1d1f); background: var(--tint, rgba(43, 171, 194, .12)); }
 .mk-tools button { background: none; }
+/* Eleven tools (with Redact) on one row on an iPad held sideways (1180 px): a little less room at each side. */
+@media (max-width: 1279px) { .mk-tools button { padding-left: 10px; padding-right: 10px; } }
 .mk-bar button[aria-pressed="true"] { background: var(--primary-fill, #006371); color: var(--on-primary, #fff); }
 .mk-bar button:disabled { opacity: .4; cursor: default; }
 .mk-bar button:focus-visible { outline: 2px solid var(--accent, #2babc2); outline-offset: 1px; }

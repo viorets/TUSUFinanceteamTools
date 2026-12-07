@@ -46,7 +46,7 @@ const RESET_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" 
 const ARROWS = { '-->': '→', '==>': '➜', '—>': '→' };
 const TOOLS = [
   ['select', 'Select', 'เลือก'], ['edit', 'Edit text', 'แก้ข้อความ'], ['text', 'Text box', 'กล่องข้อความ'], ['highlight', 'Highlight', 'ไฮไลต์'],
-  ['pen', 'Draw', 'วาด'], ['line', 'Line', 'เส้น'], ['arrow', 'Arrow', 'ลูกศร'], ['rect', 'Rectangle', 'สี่เหลี่ยม'], ['table', 'Table', 'ตาราง'],
+  ['pen', 'Draw', 'วาด'], ['line', 'Line', 'เส้น'], ['arrow', 'Arrow', 'ลูกศร'], ['rect', 'Rectangle', 'สี่เหลี่ยม'], ['redact', 'Redact', 'ปิดข้อมูล', 'Redact: black out an area for good', 'ปิดข้อมูลถาวร'], ['table', 'Table', 'ตาราง'],
   ['stamp', 'Sign', 'เซ็น', 'Stamp and sign', 'ตราและลายเซ็น'], // short face, so the row fits on one line on an iPad held sideways
 ];
 // Text formats: [execCommand name, run key, button face, English, Thai]
@@ -228,7 +228,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
   const limit = Math.round(maxBytes / 1048576);
   if (bytes && bytes.byteLength > maxBytes) throw new Error(t(`This file is over ${limit} MB, so it cannot be marked. Open it in Drive instead.`, `ไฟล์ใหญ่เกิน ${limit} MB จึงทำเครื่องหมายไม่ได้ กรุณาเปิดใน Drive`));
   root.innerHTML = `<div class="mk" data-tool="select"><div class="mk-bar" role="toolbar" aria-label="${isImg ? t('Image tools', 'เครื่องมือรูปภาพ') : t('PDF tools', 'เครื่องมือ PDF')}">
-      <div class="mk-tools">${TOOLS.filter(([k]) => editText || k !== 'edit').map(([k, en, th, ten, tth]) => `<button type="button" data-tool="${k}" aria-pressed="false"${ten ? ` title="${t(ten, tth)}" aria-label="${t(ten, tth)}"` : ''}>${t(en, th)}</button>`).join('')}</div>
+      <div class="mk-tools">${TOOLS.filter(([k]) => editText || (k !== 'edit' && k !== 'redact')).map(([k, en, th, ten, tth]) => `<button type="button" data-tool="${k}" aria-pressed="false"${ten ? ` title="${t(ten, tth)}" aria-label="${t(ten, tth)}"` : ''}>${t(en, th)}</button>`).join('')}</div>
       <div class="mk-g mk-g-text">
         <div class="mk-fmt" role="group" aria-label="${t('Text format', 'รูปแบบตัวอักษร')}">${FMT.map(([cmd, , face, en, th]) => `<button type="button" data-fmt="${cmd}" aria-pressed="false" title="${t(en, th)}" aria-label="${t(en, th)}">${face}</button>`).join('')}</div>
         <div class="mk-fmt mk-list" role="group" aria-label="${t('Lists', 'รายการ')}">${LISTS.map(([v, face, en, th]) => `<button type="button" data-list="${v}" title="${t(en, th)}" aria-label="${t(en, th)}">${face}</button>`).join('')}</div>
@@ -467,6 +467,8 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     if (m.type === 'line' || m.type === 'arrow') g.append(svgEl('line', { ...stroke, x1: m.a[0], y1: m.a[1], x2: m.b[0], y2: m.b[1] }));
     if (m.type === 'arrow') { const [t, p1, p2] = arrowHead(m.a, m.b, m.width); g.append(svgEl('polyline', { ...stroke, points: [p1, t, p2].map((p) => p.join(',')).join(' ') })); }
     if (m.type === 'rect') g.append(svgEl('rect', { ...stroke, x: m.x, y: m.y, width: m.w, height: m.h }));
+    // Redact: see-through black on screen, so the words under it can still be checked; solid in the download.
+    if (m.type === 'redact') g.append(svgEl('rect', { x: m.x, y: m.y, width: m.w, height: m.h, fill: '#000', 'fill-opacity': 0.72, stroke: '#c62828', 'stroke-width': 1.5, 'stroke-dasharray': '4 3', class: 'mk-redact' }));
     if (m.type === 'image') g.append(svgEl('image', { href: m.src, x: m.x, y: m.y, width: m.w, height: m.h, preserveAspectRatio: 'none' }));
     if (m.type === 'highlight') m.rects.forEach(([x, y, w, h]) => g.append(svgEl('rect', { x, y, width: w, height: h, fill: m.color || HIGHLIGHT, 'fill-opacity': m.opacity ?? HL_OPACITY, class: 'mk-hl' })));
   }
@@ -518,6 +520,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     if (st.tool === 'text' || st.tool === 'edit' || m?.type === 'text' || editingBox()) return 'text';
     if (st.tool === 'highlight' || m?.type === 'highlight') return 'highlight';
     if (st.tool === 'stamp' || m?.type === 'image') return 'stamp';
+    if (st.tool === 'redact' || m?.type === 'redact') return ''; // no colour or width: a redaction is black
     if (m || ['pen', 'line', 'arrow', 'rect'].includes(st.tool)) return 'shape';
     return '';
   }
@@ -902,7 +905,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     const S = ([x, y, ...pr]) => [ox + (x - ox) * f, oy + (y - oy) * f, ...pr];
     if (o.pts) m.pts = o.pts.map(S);
     if (o.a) { m.a = S(o.a); m.b = S(o.b); }
-    if (o.type === 'rect' || o.type === 'image') { [m.x, m.y] = S([o.x, o.y]); m.w = o.w * f; m.h = o.h * f; }
+    if (o.type === 'rect' || o.type === 'redact' || o.type === 'image') { [m.x, m.y] = S([o.x, o.y]); m.w = o.w * f; m.h = o.h * f; }
     if (o.type === 'text') { m.size = Math.min(72, Math.max(6, Math.round(o.size * f * 2) / 2)); if (o.wrap) m.wrap = o.wrap * m.size / o.size; }
     if (o.type === 'table') m.w = Math.max(40, o.w * f); // a table gets wider or narrower; its text keeps its size
   }
@@ -1061,7 +1064,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     }
     snapshot();
     const base = { id: uid(), page: +pel.dataset.page, color: st.shapeColor, width: st.width };
-    const m = st.tool === 'pen' ? { ...base, type: 'pen', pts: [inkPt(pt, e)] } : st.tool === 'rect' ? { ...base, type: 'rect', x: pt[0], y: pt[1], w: 0, h: 0 } : { ...base, type: st.tool, a: pt, b: pt };
+    const m = st.tool === 'pen' ? { ...base, type: 'pen', pts: [inkPt(pt, e)] } : st.tool === 'rect' || st.tool === 'redact' ? { ...base, type: st.tool, x: pt[0], y: pt[1], w: 0, h: 0 } : { ...base, type: st.tool, a: pt, b: pt };
     st.marks.push(m); drag = { kind: 'draw', p, start: pt, m, id: e.pointerId, ptype: e.pointerType };
     pel.setPointerCapture(e.pointerId); e.preventDefault(); paint();
   });
@@ -1091,7 +1094,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
       if (e.shiftKey) m.pts = [drag.start, snap(drag.start, pt, true)];
       else (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]).forEach((c) => m.pts.push(inkPt(at(drag.p, c), c)));
       drawLive(drag); return;
-    } else if (m.type === 'rect') {
+    } else if (m.type === 'rect' || m.type === 'redact') {
       let w = pt[0] - drag.start[0], h = pt[1] - drag.start[1];
       if (e.shiftKey) { const s = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * s; h = Math.sign(h || 1) * s; }
       m.x = Math.min(drag.start[0], drag.start[0] + w); m.y = Math.min(drag.start[1], drag.start[1] + h); m.w = Math.abs(w); m.h = Math.abs(h);
@@ -1104,7 +1107,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     if (!drag || e.pointerId !== drag.id) return;
     const { m, kind, moved } = drag; drag = null;
     if ((kind === 'move' || kind === 'resize') && !moved) { st.undo.pop(); return; } // a click that only selected
-    const tiny = (m.type === 'rect' && m.w < 2 && m.h < 2) || ((m.type === 'line' || m.type === 'arrow') && Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) < 2) || (m.type === 'pen' && m.pts.length < 2) || (m.type === 'highlight' && (m.rects[0][2] < 2 || m.rects[0][3] < 2));
+    const tiny = ((m.type === 'rect' || m.type === 'redact') && m.w < 2 && m.h < 2) || ((m.type === 'line' || m.type === 'arrow') && Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) < 2) || (m.type === 'pen' && m.pts.length < 2) || (m.type === 'highlight' && (m.rects[0][2] < 2 || m.rects[0][3] < 2));
     if (kind === 'draw' && tiny) { st.marks = st.marks.filter((x) => x !== m); st.undo.pop(); paint(); return; }
     changed();
   };
@@ -1454,10 +1457,38 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     }
     exportNotes = [...(writer ? writer.notes : []), ...formNotes];
     if (covered) exportNotes.push(`${covered} edited paragraph${covered > 1 ? 's' : ''} could not be removed from the page (the PDF draws ${covered > 1 ? 'them' : 'it'} in a way this tool cannot change), so ${covered > 1 ? 'they were' : 'it was'} covered instead`);
-    if (edits.length) dropUnused(out, PDFLib); // else the replaced streams, old words and all, are saved too
+    // Redactions last, over everything above: each page with one is drawn as a picture with solid black boxes and
+    // takes the place of the page, so nothing under a box (text, pictures, form answers, links) is left on it.
+    const reds = st.marks.filter((m) => m.type === 'redact' && m.w >= 1 && m.h >= 1);
+    if (reds.length) await redactPages(out, reds);
+    if (edits.length || reds.length) (dropUnused || (await import('./pdf-redact.js')).dropUnused)(out, PDFLib); // else the replaced streams, old words and all, are saved too
     return out.save();
   }
   let exportNotes = [];
+  const REDACT_DPI = 200;
+  async function redactPages(out, reds) {
+    const { placeJpeg } = await import('./pdf-pages.js');
+    const view = await pdfjs.getDocument({ data: await out.save() }).promise; // the marked pages, as they will look
+    try {
+      for (const n of [...new Set(reds.map((m) => m.page))].sort((a, b) => b - a)) {
+        const page = await view.getPage(n + 1); const vp1 = page.getViewport({ scale: 1 }); // turned as on screen
+        const k = Math.min(REDACT_DPI / 72, Math.sqrt(16e6 / (vp1.width * vp1.height))); const vp = page.getViewport({ scale: k });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        ctx.fillStyle = '#000'; for (const m of reds.filter((r) => r.page === n)) ctx.fillRect((m.x - 1) * k, (m.y - 1) * k, (m.w + 2) * k, (m.h + 2) * k);
+        const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.88)); c.width = c.height = 0;
+        const old = out.getPage(n); const annots = new Set((old.node.Annots()?.asArray() || []).map((r) => r.toString()));
+        if (annots.size) { // form fields on the page go too: their answers would stay in the file
+          try { const form = out.getForm(); for (const f of form.getFields()) if (f.acroField.getWidgets().some((w) => annots.has(out.context.getObjectRef(w.dict)?.toString()))) form.removeField(f); } catch (err) { console.warn('redact: form fields', err); }
+        }
+        const pg = await placeJpeg(out, { bytes: new Uint8Array(await blob.arrayBuffer()), W: vp1.width, H: vp1.height });
+        out.removePage(out.getPageCount() - 1); out.insertPage(n, pg); out.removePage(n + 1);
+      }
+    } finally { view.destroy(); }
+    const np = new Set(reds.map((m) => m.page)).size;
+    exportNotes.push(`${reds.length} area${reds.length > 1 ? 's' : ''} redacted on ${np} page${np > 1 ? 's' : ''}; ${np > 1 ? 'those pages are' : 'that page is'} now a picture, so ${np > 1 ? 'their' : 'its'} text can no longer be searched or copied`);
+  }
   // A table's parts in page units, from the table as drawn on screen: cell fills (a hair wider, so no seams show), border
   // lines (a double border is two thin lines; square ends) and each cell's text as a text mark in the cell's width.
   // Both exports draw these, so the PDF and the picture cannot drift apart.
