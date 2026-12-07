@@ -5,8 +5,8 @@
 // - each sheet's <sheetProtection> element and the <workbookProtection> element, copied as XML, so the password hash
 //   stays the same and the site never needs the password.
 // Both arguments are ArrayBuffers of .xlsx files; resolves the re-locked .xlsx as an ArrayBuffer.
-const EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+const EXCELJS = new URL('../vendor/exceljs/exceljs.min.js', import.meta.url).href; // ExcelJS 4.4.0
+const JSZIP = new URL('../vendor/jszip/jszip.min.js', import.meta.url).href; // JSZip 3.10.1
 
 const script = (src, global) => new Promise((res, rej) => {
   if (window[global]) { res(window[global]); return; }

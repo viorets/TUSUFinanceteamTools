@@ -1,0 +1,32 @@
+[package]
+name = "finance-team-tools"
+# The app's version comes from tauri.conf.json (set by the release workflow); this one is only Cargo's.
+version = "0.1.0"
+description = "Finance Team Tools: the TUSU Finance web tools as a desktop app"
+edition = "2021"
+publish = false
+
+[lib]
+name = "finance_team_tools_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

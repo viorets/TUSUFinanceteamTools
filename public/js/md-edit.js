@@ -15,11 +15,11 @@ import { mountTodo, tasks, progressText } from './md-todo.js';
 import { mountPrompt } from './md-prompt.js';
 import { mountOutline } from './md-outline.js';
 
-const MARKED = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
-const PURIFY = 'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js';
+const MARKED = new URL('../vendor/marked/marked.min.js', import.meta.url).href; // marked 12.0.2
+const PURIFY = new URL('../vendor/dompurify/purify.min.js', import.meta.url).href; // DOMPurify 3.1.6
 // Edits made on the formatted page are turned back into Markdown by Turndown (+ its GitHub tables / task lists plugin).
-const TURNDOWN = 'https://cdnjs.cloudflare.com/ajax/libs/turndown/7.1.2/turndown.min.js';
-const TD_GFM = 'https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js';
+const TURNDOWN = new URL('../vendor/turndown/turndown.min.js', import.meta.url).href; // Turndown 7.1.2
+const TD_GFM = new URL('../vendor/turndown/turndown-plugin-gfm.js', import.meta.url).href; // 1.0.2
 const STORE = 'md-drafts-v1'; const LAST = 'md-last';
 const FONTS = ['Noto Sans Thai', 'Sarabun', 'LINE Seed Sans TH', 'TH Sarabun New', 'Georgia'];
 const FORMATS = [['md', 'Markdown (.md)', 'The text as written'], ['html', 'Web page (.html)', 'Formatted, one file with its styles'],
@@ -656,7 +656,7 @@ export function openMd(root, { download, zip }) {
   // else a new tab.
   async function openHandle(h, path = '', keep = false) {
     if (!(await allowed(h, 'read'))) { say(`The browser did not allow opening ${h.name}`); return; }
-    for (const d of docs) if (d.handle && await d.handle.isSameEntry(h)) { switchTo(d); say(`${d.path || d.name} is already open`); return; }
+    for (const d of docs) if (d.handle && await d.handle.isSameEntry(h)) { switchTo(d); say(`${d.path || d.name || h.name} is already open`); return; }
     const f = await readHandle(h);
     if (f.size > 5 * 1048576) { say(`${f.name} is over 5 MB: too large for the Markdown editor.`); return; }
     const untouched = !active.handle && !dirty && (ta.value === STARTER || !ta.value.trim()); // a draft stays in its own tab
@@ -810,6 +810,7 @@ export function openMd(root, { download, zip }) {
   try { const k = localStorage.getItem('md-side'); if (k && !matchMedia('(max-width: 900px)').matches) openSide(k); } catch { /* closed */ }
   return {
     isDirty: () => dirty || docs.some((d) => d !== active && d.text !== d.saved),
+    openHandle, // the desktop app: a file opened from Explorer or Finder, saved back to it with Ctrl+S
     async open(n, text, note) { if (!newTab() && dirty && !await askBox('Changes not saved', 'The Markdown editor has changes that are not saved. Replace them?', { ok: 'Replace them' })) return false; load(n, text, note); drawTabs(); return true; },
     // Find in files: select a line (1-based) in the text and scroll it into view.
     goTo(line) {

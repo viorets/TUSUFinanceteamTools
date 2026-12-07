@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Print · Finance Team Tools</title>
+<meta name="robots" content="noindex">
+</head>
+<body style="margin:0;padding:24px;font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#1b4965">
+<script>
+  // Finance Team Tools desktop app, Mac only: a page from the editors' Print, shown in its own window, which prints
+  // itself (WKWebView ignores print() inside a page). The website never links here.
+  (async () => {
+    const { invoke } = window.__TAURI__.core;
+    let html = await invoke('take_print_html');
+    if (!html) { document.body.textContent = 'Nothing to print. Close this window and choose Print again.'; return; }
+    // Relative links (fonts, styles) as in the app's own page.
+    if (!/<base\s/i.test(html)) html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${location.origin}/">`);
+    document.open(); document.write(html); document.close();
+    await new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true })));
+    try { await document.fonts?.ready; } catch { /* no fonts API */ }
+    setTimeout(() => invoke('print_self').catch((e) => console.error(e)), 300);
+  })();
+</script>
+</body>
+</html>

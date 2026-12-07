@@ -12,7 +12,8 @@
 let FONT_DIR = new URL('../fonts/', import.meta.url).href;
 // Where the font files are, when this module is not in js/ beside fonts/ (the Feedback site keeps it in js/markup/).
 export const setFontDir = (url) => { FONT_DIR = new URL(url, document.baseURI).href.replace(/\/?$/, '/'); };
-const FONTKIT = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
+// fontkit 1.1.1: the copy in vendor/ (offline), the CDN when vendor/ is not beside js/ (the Feedback site).
+const FONTKITS = [new URL('../vendor/fontkit/fontkit.umd.min.js', import.meta.url).href, 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'];
 
 // family -> files per style (r, b, i, bi); a missing style is made from the nearest one (bold: outline stroke,
 // italic: slant), as the browser does on screen. fallback: the font for letters this one lacks.
@@ -36,8 +37,13 @@ export const canEmbed = (family) => !!FACES[family];
 
 let fontkitP = null;
 export const loadFontkit = () => fontkitP ||= window.fontkit ? Promise.resolve(window.fontkit) : new Promise((res, rej) => {
-  const s = document.createElement('script'); s.src = FONTKIT; s.crossOrigin = 'anonymous';
-  s.onload = () => res(window.fontkit); s.onerror = () => { fontkitP = null; rej(new Error('Could not load the font tools. Try again.')); }; document.head.append(s);
+  const add = (i) => {
+    const s = document.createElement('script'); s.src = FONTKITS[i]; s.crossOrigin = 'anonymous';
+    s.onload = () => res(window.fontkit);
+    s.onerror = () => { s.remove(); if (i + 1 < FONTKITS.length) add(i + 1); else { fontkitP = null; rej(new Error('Could not load the font tools. Try again.')); } };
+    document.head.append(s);
+  };
+  add(0);
 });
 const bytesCache = new Map();
 // A font file of the site (public/fonts/), as bytes: also used for form field text (js/pdf-markup.js).

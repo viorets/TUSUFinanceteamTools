@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Finance Team Tools app icon: the CI paper plane as a white outline on the CI teal gradient
+       (the primary-fill gradient, 100deg, #006371 to #0097b2). Source for `cargo tauri icon`. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0.35" x2="1" y2="0.65">
+      <stop offset="0" stop-color="#006371"/>
+      <stop offset="1" stop-color="#0097b2"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
+  <g transform="translate(512 512) scale(0.82) translate(-512 -512)" fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round" stroke-linecap="round">
+    <!-- wing: top edge to the nose, back along the fold -->
+    <path d="M232 262 L812 462 L582 590 Z"/>
+    <!-- body: fold down to the tail and the lower tip -->
+    <path d="M232 262 L478 812 L582 590"/>
+    <!-- tail flap -->
+    <path d="M582 590 L606 700 L478 812" fill="#fff" fill-opacity="0.9"/>
+  </g>
+</svg>

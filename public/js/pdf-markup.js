@@ -17,10 +17,15 @@ import { STYLES as TABLE_STYLES, looks } from './word-table.js';
 // pdf-redact.js (Edit text) and pdf-ocr.js (scanned pages) load only when used: the Feedback site leaves both out.
 import { ICON, clampZoom, floatBar, fullScreen, iconBtn, pageNav, pinchZoom, viewBar, zoomAround } from './view-tools.js';
 
-const PDFJS_BASE = Promise.withResolvers ? 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/' : 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/legacy/build/';
-const PDFJS = `${PDFJS_BASE}pdf.min.mjs`;
-const PDFJS_WORKER = `${PDFJS_BASE}pdf.worker.min.mjs`;
-const PDFLIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+// pdf.js 4.4.168 (the legacy build for browsers without Promise.withResolvers) and pdf-lib 1.17.1: the copies in
+// vendor/, so the site and the desktop app work offline; the CDN when vendor/ is not beside js/ (the Feedback site).
+const LEGACY = !Promise.withResolvers;
+const PDFJS_BASES = [new URL(`../vendor/pdfjs/${LEGACY ? 'legacy/' : ''}`, import.meta.url).href,
+  LEGACY ? 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/legacy/build/' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/'];
+const PDFLIBS = [new URL('../vendor/pdf-lib/pdf-lib.min.js', import.meta.url).href, 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'];
+const importPdfjs = (i = 0) => import(`${PDFJS_BASES[i]}pdf.min.mjs`)
+  .then((m) => { m.GlobalWorkerOptions.workerSrc = `${PDFJS_BASES[i]}pdf.worker.min.mjs`; return m; })
+  .catch((err) => { if (i + 1 < PDFJS_BASES.length) return importPdfjs(i + 1); throw err; });
 // Size: up to 100 MB; above 12 MB the page warns that iPad Safari may run short of memory and saving is slow
 // (decided 11 Nov 2026; was a 12 MB limit). The Feedback site passes its own maxBytes (12 MB, its upload limit).
 export const WARN_BYTES = 12 * 1024 * 1024;
@@ -80,12 +85,16 @@ const escA = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&
 let libs = null;
 export function loadLibs() { // pdf.js and pdf-lib, loaded once (also used by js/pdf-merge.js)
   return libs || (libs = Promise.all([
-    import(PDFJS).then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; return m; }),
+    importPdfjs().catch((err) => { libs = null; throw err; }),
     new Promise((res, rej) => {
       if (window.PDFLib) { res(window.PDFLib); return; }
-      const s = document.createElement('script'); s.src = PDFLIB; s.crossOrigin = 'anonymous';
-      s.onload = () => res(window.PDFLib); s.onerror = () => { libs = null; rej(new Error('Could not load the PDF tools. Try again.')); };
-      document.head.append(s);
+      const add = (i) => {
+        const s = document.createElement('script'); s.src = PDFLIBS[i]; s.crossOrigin = 'anonymous';
+        s.onload = () => res(window.PDFLib);
+        s.onerror = () => { s.remove(); if (i + 1 < PDFLIBS.length) add(i + 1); else { libs = null; rej(new Error('Could not load the PDF tools. Try again.')); } };
+        document.head.append(s);
+      };
+      add(0);
     }),
     document.fonts.load(`${TEXT.size}px "${TEXT.font}"`),
   ]));

@@ -10,9 +10,6 @@
     <!-- "Use for the whole site": the chart theme's interface colours (js/themes.js), painted before the page draws -->
     <script>try { var u = localStorage.getItem('site-ui-css'); if (u) { var st = document.createElement('style'); st.id = 'uiTheme'; st.textContent = u; document.head.appendChild(st); } } catch (e) {}</script>
     <meta name="theme-color" content="#f0f7fa">
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png?v=2">
@@ -22,8 +19,8 @@
     <!-- SheetJS, Plotly and JSZip load when a tool first needs them (js/libs.js), not with the page. -->
 
     <!-- LINE Seed Sans TH comes from fonts/ (css/markup.css) -->
-    <!-- PDF editor: text box fonts (Noto Sans Thai, Sarabun) and editor styles -->
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    <!-- PDF editor: text box fonts (Noto Sans Thai, Sarabun; saved in vendor/gfonts/) and editor styles -->
+    <link href="vendor/gfonts/fonts.css" rel="stylesheet">
     <link rel="stylesheet" href="css/markup.css">
     <link rel="stylesheet" href="css/ocr.css">
     <link rel="stylesheet" href="css/office-edit.css">
@@ -809,6 +806,9 @@
         import { viewControls } from './js/themes.js';
         import { jszip, xlsx } from './js/libs.js';
         import { openPalette } from './js/palette.js'; // small; loaded with the page so Ctrl/⌘+K opens at once and no typed letter is lost
+        // Desktop app (Finance Team Tools, Tauri) only: file pickers, Save As and right-click open, in place before any
+        // tool starts. The website never loads js/desktop.js.
+        const desktop = window.__TAURI__ ? await import('./js/desktop.js') : null;
         viewControls(document.getElementById('modePick'), document.getElementById('chartPick'), document.getElementById('wholeSite'));
         // The folded "Appearance and colours" row shows the chart colours in use (a copy of the picker's own strip).
         const lookNow = () => { const n = document.querySelector('#chartPick .chart-now'); if (n) document.getElementById('lookNow').innerHTML = n.innerHTML; };
@@ -1398,7 +1398,9 @@
             walk(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(walk))).observe(document.body, { childList: true, subtree: true });
         }
 
-        addEventListener('beforeunload', (e) => { if (editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty() || img?.isDirty()) e.preventDefault(); }); // only tools that have started can have changes
+        const anyDirty = () => !!(editor?.isDirty() || office.xlsx?.isDirty() || office.docx?.isDirty() || md?.isDirty() || img?.isDirty()); // only tools that have started can have changes
+        addEventListener('beforeunload', (e) => { if (anyDirty()) e.preventDefault(); });
+        desktop?.start({ openFiles, showById, startTool, isDirty: anyDirty });
     </script>
 </body>
 </html>
