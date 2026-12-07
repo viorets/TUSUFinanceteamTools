@@ -1398,9 +1398,9 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     const imgs = new Map();
     const imageOf = (src) => { if (!imgs.has(src)) { const b = Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0)); imgs.set(src, /^data:image\/jpe?g/.test(src) ? out.embedJpg(b) : out.embedPng(b)); } return imgs.get(src); };
     // Edited paragraphs: their old text is removed from the page (search and copy no longer find it); where it cannot
-    // be removed (text inside a form XObject), it is covered with the page's background colour.
+    // be removed, it is covered with the page's background colour. The old streams are dropped before saving.
     const edits = st.marks.filter((m) => m.type === 'text' && m.cover); let covered = 0;
-    const { removeText } = edits.length ? await import('./pdf-redact.js') : {};
+    const { removeText, dropUnused } = edits.length ? await import('./pdf-redact.js') : {};
     for (const n of [...new Set(edits.map((m) => m.page))]) {
       const mine = edits.filter((m) => m.page === n); const areas = mine.flatMap((m) => m.cover.rects);
       const hits = removeText(out, PDFLib, n, areas); let k = 0;
@@ -1454,6 +1454,7 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
     }
     exportNotes = [...(writer ? writer.notes : []), ...formNotes];
     if (covered) exportNotes.push(`${covered} edited paragraph${covered > 1 ? 's' : ''} could not be removed from the page (the PDF draws ${covered > 1 ? 'them' : 'it'} in a way this tool cannot change), so ${covered > 1 ? 'they were' : 'it was'} covered instead`);
+    if (edits.length) dropUnused(out, PDFLib); // else the replaced streams, old words and all, are saved too
     return out.save();
   }
   let exportNotes = [];

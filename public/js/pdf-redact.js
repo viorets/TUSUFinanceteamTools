@@ -3,8 +3,12 @@
 // copy no longer find them. Everything else on the page (pictures, lines, other text) is untouched.
 //
 // The text position is followed through the content stream: q/Q/cm (graphics state), BT/Td/TD/Tm/T*/TL/Ts (text
-// state). Text drawn inside form XObjects (Do) is not reached; the caller covers those areas instead (the result says
-// which areas had nothing removed).
+// state). Text drawn inside form XObjects (Do) is reached too, up to 4 forms deep: the page gets its own copy of the
+// form without that text, so other pages that draw the same form keep theirs. Text the walk cannot find is left; the
+// result says which areas had nothing removed, and the caller covers those.
+//
+// The replaced streams are still in the document until dropUnused() runs: pdf-lib saves every object it holds,
+// reachable or not, so without it the old words would still be inside the downloaded file.
 
 const WS = new Set([0, 9, 10, 12, 13, 32]);
 const DELIM = new Set([...'()<>[]{}/%'].map((c) => c.charCodeAt(0)));
@@ -84,6 +88,26 @@ export function findText(ops, areas, { ctm: ctm0 = [1, 0, 0, 1, 0, 0], onForm = 
     }
   }
   return { cut, hits };
+}
+
+// Deletes every object that nothing in the document refers to any more (walked from the trailer: Root, Info, Encrypt,
+// ID). Run it after removeText and before save(), so the old content streams are not written into the file.
+// Returns how many objects were dropped.
+export function dropUnused(pdf, PDFLib) {
+  const { PDFRef, PDFDict, PDFArray, PDFStream } = PDFLib;
+  const ctx = pdf.context; const seen = new Set(); const todo = [];
+  const visit = (o) => {
+    if (!o) return;
+    if (o instanceof PDFRef) { const k = o.toString(); if (!seen.has(k)) { seen.add(k); todo.push(ctx.lookup(o)); } return; }
+    if (o instanceof PDFStream) { visit(o.dict); return; }
+    if (o instanceof PDFDict) { o.values().forEach(visit); return; }
+    if (o instanceof PDFArray) o.asArray().forEach(visit);
+  };
+  const t = ctx.trailerInfo; [t.Root, t.Info, t.Encrypt, t.ID].forEach(visit);
+  while (todo.length) visit(todo.pop());
+  let dropped = 0;
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref.toString())) { ctx.delete(ref); dropped++; }
+  return dropped;
 }
 
 const cutBytes = (bytes, cut) => {
