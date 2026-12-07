@@ -109,7 +109,7 @@ The editor came from [TUSUFinanceFeedback](https://github.com/viorets/TUSUFinanc
 - GridCraft-style: a ribbon (Home, Insert, Formulas, Data, View), Name Box, formula bar with coloured cell references and function help, sheet tabs and a status bar (Sum, Average, Count)
 - Select ranges (drag, Shift+click, Shift+arrows), type to edit (F2 or double-click), copy and paste to and from Excel, fill handle for copies and series
 - Format cells (font, size, B/I/U, colours with HEX, alignment, wrap, merge, number formats incl. ฿ and Thai B.E. dates, borders); insert and delete rows and columns (formulas follow); sort, filter, freeze panes
-- Merged cells show as one cell across their range, also when the range reaches past the data (a title merged across A1:AG1). A row without a height of its own grows to fit its largest font, as in Excel (20 pt → 35 px); test file `OneDrive\TUSUtt-checks -Manual-Check\excel-merge-cells-test.xlsx`
+- Merged cells show as one cell across their range, also when the range reaches past the data (a title merged across A1:AG1). A row without a height of its own grows to fit its largest font, as in Excel (20 pt → 35 px); test file `OneDrive/TUSU/ftt-checks/0-Manual-Check/excel-merge-cells-test.xlsx`
 - **Format as table**: a header row, banded rows, borders and filter buttons in any chart colour theme (written as cell formatting; not on protected sheets)
 - No size limit (the grid draws only what is on screen); undo and redo
 - **Save draft** keeps the edited workbook in this browser (IndexedDB); opening the same file again offers the draft
