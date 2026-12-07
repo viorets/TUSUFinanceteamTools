@@ -98,18 +98,29 @@ const I = {
 };
 const SIDE = [['outline', 'Outline'], ['tasks', 'Tasks'], ['prompt', 'Prompt'], ...(canInPlace ? [['files', 'Files']] : [])];
 
-// The formatted page: the same rules on screen, in the .html download and in print.
+// The formatted page: the same rules on screen, in the .html download and in print. Colours: the colour theme's
+// --md-* values ("Use for the whole site"), else the TUSU Finance CI teal.
 const docCss = (font) => `.md-doc{font-family:'${font}','Noto Sans Thai','Sarabun',sans-serif;font-size:16px;line-height:1.65;color:#1b1f23;max-width:780px;margin:0 auto;padding:40px 48px;background:#fff;overflow-wrap:break-word}
-.md-doc>:first-child{margin-top:0}.md-doc h1,.md-doc h2,.md-doc h3,.md-doc h4{font-family:'Prompt','${font}',sans-serif;line-height:1.3;margin:1.4em 0 .5em;color:var(--md-head,#002d37)}
-.md-doc h1{font-size:2em;border-bottom:2px solid var(--md-rule,#00758f);padding-bottom:.25em}.md-doc h2{font-size:1.5em;border-bottom:1px solid #d5e3e9;padding-bottom:.2em}.md-doc h3{font-size:1.25em}.md-doc h4{font-size:1.05em}
+.md-doc>:first-child{margin-top:0}.md-doc h1,.md-doc h2,.md-doc h3,.md-doc h4{font-family:'Prompt','${font}',sans-serif;line-height:1.3;margin:1.4em 0 .5em;color:var(--md-head,#006371)}
+.md-doc h1{font-size:2em;border-bottom:2px solid var(--md-rule,#2babc2);padding-bottom:.25em}.md-doc h2{font-size:1.5em;border-bottom:1px solid #d5e3e9;padding-bottom:.2em}.md-doc h3{font-size:1.25em}.md-doc h4{font-size:1.05em}
 .md-doc p,.md-doc ul,.md-doc ol,.md-doc blockquote,.md-doc table,.md-doc pre{margin:0 0 1em}.md-doc ul,.md-doc ol{padding-left:1.6em}.md-doc li+li{margin-top:.25em}
-.md-doc li:has(>input[type=checkbox]),.md-doc li:has(>p:first-child>input[type=checkbox]){list-style:none;margin-left:-1.4em}.md-doc li>input[type=checkbox],.md-doc li>p:first-child>input[type=checkbox]{margin:0 .5em 0 0;width:1em;height:1em;vertical-align:-.1em;accent-color:var(--md-th,#00758f)}
-.md-doc a{color:var(--md-link,#00758f)}.md-doc blockquote{margin-left:0;padding:.4em 1em;border-left:4px solid #80b9c6;background:#f2f8fa;color:#33454f}
+.md-doc li:has(>input[type=checkbox]),.md-doc li:has(>p:first-child>input[type=checkbox]){list-style:none;margin-left:-1.4em}.md-doc li>input[type=checkbox],.md-doc li>p:first-child>input[type=checkbox]{margin:0 .5em 0 0;width:1em;height:1em;vertical-align:-.1em;accent-color:var(--md-th,#006371)}
+.md-doc a{color:var(--md-link,#006371)}.md-doc blockquote{margin-left:0;padding:.4em 1em;border-left:4px solid #b2dce1;background:#f2f8fa;color:#33454f}
 .md-doc code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:#eef3f6;padding:.15em .35em;border-radius:4px}
 .md-doc pre{background:#0f2a33;color:#e6f1f4;padding:14px 16px;border-radius:8px;overflow:auto}.md-doc pre code{background:none;padding:0;color:inherit}
 .md-doc table{border-collapse:collapse;width:auto;max-width:100%;display:block;overflow:auto}.md-doc th,.md-doc td{border:1px solid #c9d6dc;padding:6px 12px}.md-doc th:not([align]),.md-doc td:not([align]){text-align:left}
-.md-doc th{background:var(--md-th,#00758f);color:#fff}.md-doc tr:nth-child(even) td{background:#f2f8fa}.md-doc img{max-width:100%}.md-doc hr{border:0;border-top:1px solid #c9d6dc;margin:2em 0}
+.md-doc th{background:var(--md-th,#006371);color:#fff}.md-doc tr:nth-child(even) td{background:#f2f8fa}.md-doc img{max-width:100%}.md-doc hr{border:0;border-top:1px solid #c9d6dc;margin:2em 0}
 @media print{.md-doc{padding:0;max-width:none}}`;
+// The dark page, as css/md-edit.css draws the preview in dark mode (keep the two in step). Used by the PDF and the
+// .html download when the preview is dark, so they look as the screen does.
+const docDarkCss = `.md-doc{background:#1b2124;color:#e3e9eb}.md-doc h1,.md-doc h2,.md-doc h3,.md-doc h4{color:var(--md-head,#7fd8e5)}
+.md-doc h1{border-bottom-color:var(--md-rule,#2babc2)}.md-doc h2,.md-doc hr{border-color:#2c4a50}.md-doc a{color:var(--md-link,#4cc6d9)}
+.md-doc blockquote{background:rgba(76,198,217,.08);border-left-color:#2c4a50;color:#a3adb1}.md-doc code{background:#1f2b2e;color:#e3e9eb}
+.md-doc pre{background:#0d1214}.md-doc pre code{background:none}.md-doc th,.md-doc td{border-color:#2c4a50}.md-doc th{background:var(--md-th,#0b7f8f)}
+.md-doc tr:nth-child(even) td{background:rgba(76,198,217,.06)}`;
+const MD_VARS = ['--md-head', '--md-rule', '--md-th', '--md-link'];
+// rgb(a) text → true when the colour is dark (the preview's page in dark mode).
+const isDarkColor = (c) => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c || ''); return !!m && (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 < 0.4; };
 
 // Opens the editor in `root`. download(bytes, name, type) saves a file; zip() loads JSZip. Resolves { isDirty() }.
 export function openMd(root, { download, zip }) {
@@ -761,7 +772,16 @@ export function openMd(root, { download, zip }) {
     } catch (err) { say(err.name === 'NotFoundError' ? 'That file or folder is no longer there.' : err.message); }
   });
   if (canInPlace) $('#md-f-folder').onclick = () => pickFolder().then((d) => d && showFolder(d)).catch((e) => say(e.message));
-  const pageHead = (title) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;700&family=Prompt:wght@500;600&family=Sarabun:wght@400;700&display=swap"><style>body{margin:0;background:#fff}${docCss(font)}</style>`;
+  // What the preview shows now: the colour theme's --md-* values, and the dark page when the preview is dark.
+  // The PDF and the .html download take it, so they look as the Markdown view does (8 Dec 2026).
+  const viewCss = () => {
+    const root = getComputedStyle(document.documentElement);
+    const vars = MD_VARS.map((k) => [k, root.getPropertyValue(k).trim()]).filter(([, v]) => v);
+    const dark = isDarkColor(getComputedStyle(doc).backgroundColor);
+    return `:root{${vars.map(([k, v]) => `${k}:${v}`).join(';')}}${dark ? docDarkCss : ''}`
+      + `html,body{background:${dark ? '#1b2124' : '#fff'}}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  };
+  const pageHead = (title) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;700&family=Prompt:wght@500;600&family=Sarabun:wght@400;700&display=swap"><style>body{margin:0;background:#fff}${docCss(font)}${viewCss()}</style>`;
   const baseName = () => fileName().replace(/\.(md|markdown|txt)$/i, '');
   const titleOf = (text) => (/^#\s+(.+)$/m.exec(text)?.[1] || baseName()).trim();
   // The file in a format (md, html, docx): { bytes, name, type }.
@@ -779,7 +799,9 @@ export function openMd(root, { download, zip }) {
     // PDF: the browser's print dialog on the formatted page (Save as PDF), from a hidden frame.
     const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; f.title = 'Print';
     document.body.append(f); const d = f.contentDocument;
-    d.open(); d.write(`<!doctype html><html lang="th"><head>${head}<style>@page{margin:18mm}</style></head><body><article class="md-doc">${body}</article></body></html>`); d.close();
+    // A dark preview prints dark to the paper's edge: the page margin takes the page colour too.
+    const pageBg = isDarkColor(getComputedStyle(doc).backgroundColor) ? '#1b2124' : '#fff';
+    d.open(); d.write(`<!doctype html><html lang="th"><head>${head}<style>@page{margin:18mm;background:${pageBg}}</style></head><body><article class="md-doc">${body}</article></body></html>`); d.close();
     const go = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); };
     (d.fonts?.ready || Promise.resolve()).then(() => setTimeout(go, 150));
     say('Choose "Save as PDF" in the print window');
