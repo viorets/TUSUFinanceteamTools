@@ -1466,16 +1466,45 @@ export async function openPdfEditor(root, { bytes = null, doc: given = null, kin
   }
   let exportNotes = [];
   const REDACT_DPI = 200;
+  // A page drawn on white at scale k, or null when the device gives no canvas that size.
+  async function drawWhite(page, k) {
+    const vp = page.getViewport({ scale: k });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d'); if (!ctx) { c.width = c.height = 0; return null; }
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    try { await page.render({ canvasContext: ctx, viewport: vp }).promise; } catch (err) { console.warn('redact: draw', err); c.width = c.height = 0; return null; }
+    return c;
+  }
+  // Anything on the page but white paper, looked for on a small copy.
+  function hasInk(c) {
+    const w = 240; const h = Math.max(1, Math.round((w * c.height) / c.width)); const t = document.createElement('canvas'); t.width = w; t.height = h;
+    const x = t.getContext('2d'); if (!x) return true; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(c, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data; t.width = t.height = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 248 || d[i + 1] < 248 || d[i + 2] < 248) return true;
+    return false;
+  }
   async function redactPages(out, reds) {
     const { placeJpeg } = await import('./pdf-pages.js');
     const view = await pdfjs.getDocument({ data: await out.save() }).promise; // the marked pages, as they will look
     try {
       for (const n of [...new Set(reds.map((m) => m.page))].sort((a, b) => b - a)) {
         const page = await view.getPage(n + 1); const vp1 = page.getViewport({ scale: 1 }); // turned as on screen
-        const k = Math.min(REDACT_DPI / 72, Math.sqrt(16e6 / (vp1.width * vp1.height))); const vp = page.getViewport({ scale: k });
-        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        const k0 = Math.min(REDACT_DPI / 72, Math.sqrt(16e6 / (vp1.width * vp1.height)));
+        // iPad Safari can run out of canvas memory and then draw nothing, without an error: a page that comes out blank
+        // is drawn again smaller, and if a small drawing of it is not blank, the download stops instead of saving white.
+        let c = null; let k = k0;
+        for (const f of [1, 0.7, 0.45]) {
+          k = k0 * f; c = await drawWhite(page, k);
+          if (c && hasInk(c)) break;
+          if (c) c.width = c.height = 0; c = null;
+        }
+        if (!c) {
+          const small = await drawWhite(page, 200 / Math.max(vp1.width, vp1.height)); const ink = small && hasInk(small); if (small) small.width = small.height = 0;
+          const words = (await page.getTextContent()).items.some((it) => it.str?.trim());
+          if (ink || words || !small) throw new Error(`Page ${n + 1} could not be drawn as a picture on this device, so no redacted copy was made. Close other tabs and try again, or redact on a computer.`);
+          k = k0; c = await drawWhite(page, k); // the page itself is blank
+          if (!c) throw new Error(`Page ${n + 1} could not be drawn as a picture on this device, so no redacted copy was made.`);
+        }
+        const ctx = c.getContext('2d');
         ctx.fillStyle = '#000'; for (const m of reds.filter((r) => r.page === n)) ctx.fillRect((m.x - 1) * k, (m.y - 1) * k, (m.w + 2) * k, (m.h + 2) * k);
         const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.88)); c.width = c.height = 0;
         const old = out.getPage(n); const annots = new Set((old.node.Annots()?.asArray() || []).map((r) => r.toString()));

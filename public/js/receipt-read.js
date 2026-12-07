@@ -3,14 +3,20 @@
 // lines give more than one answer, nothing is suggested (the reviewer types the value).
 import { normDigits, figuresIn } from './numbers.js';
 
-// Words before the amount paid, strongest first. A line with one of these is a total candidate.
+// Words before the amount paid, strongest first. A line with one of these is a total candidate. Bank and app slips
+// (K PLUS, ttb, PromptPay) name it จำนวน: or จำนวนเงิน, often with the figure on the next line.
 const TOTAL_WORDS = [
   [3, /ยอดรวมสุทธิ|รวมทั้งสิ้น|ยอดสุทธิ|ยอดชำระ|จำนวนเงินที่ชำระ|grand\s*total|net\s*total|total\s*due|amount\s*due|total\s*amount|net\s*amount/i],
-  [2, /ยอดรวม|รวมเงิน|จำนวนเงินรวม|\btotal\b|ชำระ/i],
+  [2, /ยอดรวม|รวมเงิน|จำนวนเงินรวม|\btotal\b|ชำระ|จำนวนเงิน|ยอดเงิน|ยอดโอน|\bamount\b|จำนวน\s*:|^\s*จำนวน\s*$/i],
   [1, /รวม/],
 ];
-// Lines that hold other amounts: subtotal, tax, discount, cash handed over, change.
-const NOT_TOTAL = /sub-?\s*total|ก่อนภาษี|ก่อน\s*vat|ภาษี|\bvat\b|\btax\b|ส่วนลด|discount|เงินทอน|\bchange\b|เงินสด|\bcash\b|รับเงิน|received|tendered|จำนวน\s*\d+\s*รายการ|\bitems?\b|\bqty\b/i;
+// Lines that hold other amounts: subtotal, tax, discount, cash handed over, change, a slip's fee.
+const NOT_TOTAL = /sub-?\s*total|ก่อนภาษี|ก่อน\s*vat|ภาษี|\bvat\b|\btax\b|ส่วนลด|discount|เงินทอน|\bchange\b|เงินสด|\bcash\b|รับเงิน|received|tendered|ค่าธรรมเนียม|\bfees?\b|จำนวน\s*\d+\s*รายการ|\bitems?\b|\bqty\b/i;
+// A line that is only an amount: "385.00 บาท", "฿770.00", "770.00" (OCR may cut บาท to ท).
+const LONE = /^\s*(?:฿|thb)?\s*[\d,]+(?:\.\d{1,2})?\s*(?:บาท|฿|thb|baht|ท|บ)?\.?\s*$/i;
+// A transfer or bill-payment slip, which may show the amount alone, with no word before it.
+const SLIP = /สำเร็จ|ค่าธรรมเนียม|เลขที่รายการ|รหัสอ้างอิง|เลขอ้างอิง|transaction|successful|transfer/i;
+const lastAmount = (t) => { const figs = figuresIn(t).filter((f) => f.value > 0); return [...figs].reverse().find((x) => /\.\d{2}$/.test(x.text)) || figs[figs.length - 1]; };
 
 /**
  * lines: [{ text, page? }] in reading order. → { value, text (the figure as written), line, page } or
@@ -23,11 +29,22 @@ export function suggestTotal(lines) {
     if (NOT_TOTAL.test(t)) return;
     const rank = TOTAL_WORDS.find(([, re]) => re.test(t))?.[0]; if (!rank) return;
     // the last figure on the line with decimals (amounts are written 1,250.00), else the last figure
-    const figs = figuresIn(t).filter((f) => f.value > 0);
-    const f = [...figs].reverse().find((x) => /\.\d{2}$/.test(x.text)) || figs[figs.length - 1];
-    if (f) found.push({ rank, value: f.value, text: f.text, line: l.text, page: l.page, i });
+    let f = lastAmount(t); let line = l.text;
+    const next = lines[i + 1]; // a label alone ("จำนวน:"), its amount on the next line
+    if (!f && next && next.page === l.page && LONE.test(normDigits(next.text))) { f = lastAmount(normDigits(next.text)); line = `${l.text} ${next.text}`; }
+    if (f) found.push({ rank, value: f.value, text: f.text, line, page: l.page, i });
   });
-  if (!found.length) return { value: null, why: 'No line names the total.' };
+  if (!found.length) {
+    const all = lines.map((l) => normDigits(l.text));
+    if (SLIP.test(all.join('\n'))) { // a slip: its one amount standing alone (not the fee under its label)
+      const lone = lines.filter((l, i) => LONE.test(all[i]) && /\.\d{2}\b/.test(all[i]) && !(i && NOT_TOTAL.test(all[i - 1])))
+        .map((l) => ({ ...lastAmount(normDigits(l.text)), line: l.text, page: l.page })).filter((x) => x.value > 0);
+      const vals = [...new Set(lone.map((x) => x.value))];
+      if (vals.length === 1) return { value: lone[0].value, text: lone[0].text, line: lone[0].line, page: lone[0].page };
+      if (vals.length > 1) return { value: null, why: `More than one amount on the slip: ${lone.map((x) => x.text).join(', ')}.` };
+    }
+    return { value: null, why: 'No line names the total.' };
+  }
   const top = Math.max(...found.map((x) => x.rank)); const best = found.filter((x) => x.rank === top);
   const values = [...new Set(best.map((x) => x.value))];
   if (values.length > 1) return { value: null, why: `More than one total: ${best.map((x) => x.text).join(', ')}.` };
@@ -63,14 +80,20 @@ const iso = (y, m, d) => {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 };
 
-/** The dates written in one line: [{ text (as written), iso (YYYY-MM-DD, common era) }]. Day first, as in Thailand. */
+/** The dates written in one line: [{ text (as written), iso (YYYY-MM-DD, common era) }]. Day first, as in Thailand,
+ * unless only month first makes a date. */
 export function datesIn(text) {
   const s = normDigits(text); const out = [];
   const add = (m, y, mo, d) => { const v = iso(ceYear(y), mo, Number(d)); if (v) out.push({ text: m[0].trim(), iso: v, index: m.index }); };
-  for (const m of s.matchAll(/(?<![\d.])(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4}|\d{2})(?![\d])/g)) add(m, m[3], Number(m[2]), m[1]);
-  for (const m of s.matchAll(/(?<![\d])(\d{4})-(\d{2})-(\d{2})(?![\d])/g)) add(m, m[1], Number(m[2]), m[3]);
-  const word = new RegExp(`(?<![\\d])(\\d{1,2})\\s*(${TH_MONTH_RE}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?)\\s*(?:พ\\.\\s*ศ\\.\\s*|ค\\.\\s*ศ\\.\\s*)?(\\d{4}|\\d{2})(?![\\d])`, 'gi');
+  // 17/11/2026, 17.11.69, 17-11-2026; a first number over 12 reads day first, a second over 12 month first (11/17/2026, US)
+  for (const m of s.matchAll(/(?<![\d.])(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4}|\d{2})(?![\d])/g)) {
+    if (Number(m[2]) > 12 && Number(m[1]) <= 12) add(m, m[3], Number(m[1]), m[2]); else add(m, m[3], Number(m[2]), m[1]);
+  }
+  for (const m of s.matchAll(/(?<![\d])(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?![\d])/g)) add(m, m[1], Number(m[2]), m[3]); // 2026-11-17, 2026/11/17
+  const word = new RegExp(`(?<![\\d])(\\d{1,2})[\\s/-]*(${TH_MONTH_RE}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?)[\\s/,-]*(?:พ\\.\\s*ศ\\.\\s*|ค\\.\\s*ศ\\.\\s*)?(\\d{4}|\\d{2})(?![\\d])`, 'gi');
   for (const m of s.matchAll(word)) add(m, m[3], monthOf(m[2]), m[1]);
+  // Nov 17, 2026 / November 17 2026
+  for (const m of s.matchAll(/(?<![a-z])((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?)\s*(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?![\d])/gi)) add(m, m[3], monthOf(m[1]), m[2]);
   return out.sort((a, b) => a.index - b.index).map(({ text, iso: v }) => ({ text, iso: v }));
 }
 

@@ -109,7 +109,7 @@ export function uiCss(t) {
     '--md-head': c(ha, sa * 0.9, 75), '--md-rule': c(ha, sa, 50), '--md-th': c(h, s, 30), '--md-link': c(ha, sa * 0.9, 72),
     '--glass-tint': `linear-gradient(135deg, ${c(h, s * 0.25, 12, 0.72)}, ${c(h, s * 0.25, 9, 0.64)})`, '--glass-solid': c(h, s * 0.25, 12),
     '--glass-bar-tint': `linear-gradient(135deg, ${c(h, s * 0.25, 9, 0.94)}, ${c(h, s * 0.25, 9, 0.9)})`, '--glass-border': c(h, s * 0.5, 75, 0.14),
-    '--backdrop': `radial-gradient(45vmax 40vmax at 8% 8%, ${c(h, s, 45, 0.11)}, transparent 70%), radial-gradient(40vmax 35vmax at 92% 12%, ${c(ha, sa, 55, 0.07)}, transparent 70%), radial-gradient(45vmax 45vmax at 85% 92%, ${c(h, s, 35, 0.12)}, transparent 70%), linear-gradient(180deg, ${c(h, s * 0.5, 8)}, ${c(h, s * 0.5, 6)})`,
+    '--backdrop': `radial-gradient(45vmax 40vmax at 8% 8%, ${c(h, s, 45, 0.22)}, transparent 70%), radial-gradient(40vmax 35vmax at 92% 12%, ${c(ha, sa, 55, 0.14)}, transparent 70%), radial-gradient(45vmax 45vmax at 85% 92%, ${c(h, s, 35, 0.24)}, transparent 70%), linear-gradient(180deg, ${c(h, s * 0.5, 8)}, ${c(h, s * 0.5, 6)})`,
   };
   const block = (o) => Object.entries(o).map(([k, v]) => `${k}: ${v};`).join(' ');
   return `:root { ${block(light)} }\n:root[data-mode="dark"] { ${block(dark)} }\n@media (prefers-color-scheme: dark) { :root[data-mode="auto"] { ${block(dark)} } }`;

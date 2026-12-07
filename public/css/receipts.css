@@ -41,4 +41,14 @@
 .rp-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The larger view, in the site's dialog: as big as the window allows. */
 .vt-modal:has(.rp-big) { max-width: min(900px, 94vw); }
-.rp-big { display: block; max-width: 100%; max-height: 70vh; margin: 8px auto 0; background: #fff; border-radius: 4px; }
+.rp-bigbox { max-height: 70vh; overflow: auto; margin-top: 8px; border-radius: 4px; -webkit-overflow-scrolling: touch; }
+.rp-big { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; background: #fff; border-radius: 4px; cursor: zoom-in; }
+.rp-zoomed .rp-big { max-width: none; max-height: none; margin: 0; cursor: zoom-out; }
+.rp-zoom { display: flex; align-items: center; gap: 6px; }
+.rp-zl { min-width: 3.5em; text-align: center; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rp-fit { min-height: 40px; margin: 0 0 0 4px; }
+/* Dragging a receipt by its grip. */
+.rp-grip { cursor: grab; touch-action: none; }
+.rp-dragging { position: relative; z-index: 2; box-shadow: 0 12px 28px rgba(0, 0, 0, .22); cursor: grabbing; }
+.rp-row.rp-before { box-shadow: 0 -8px 0 -5px var(--accent); }
+.rp-row.rp-after { box-shadow: 0 8px 0 -5px var(--accent); }

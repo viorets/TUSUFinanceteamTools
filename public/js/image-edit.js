@@ -27,9 +27,11 @@ const TIPS = `<ul>
   <li>Paste a screenshot (<kbd>Ctrl</kbd>+<kbd>V</kbd>) before a picture is open to mark it up straight away. Drafts keep the picture and the marks on this device.</li>
   <li>To read the text in a picture, use the OCR tool.</li></ul>`;
 
-/** The Image editor in `root` (#imageTool). drafts: { get(key), put(key, v) } (IndexedDB tusu-drafts). */
-export function openImage(root, { download, drafts, openIn = null }) {
-  root.innerHTML = `<input type="file" id="imgFile" class="ed-file" accept="${ACCEPT.join(',')}" tabindex="-1" aria-hidden="true">
+/** The Image editor in `root` (#imageTool). drafts: { get(key), put(key, v) } (IndexedDB tusu-drafts).
+ *  several(files): what to do with 2 or more pictures picked or dropped at once (the page's choice: receipt pack, OCR,
+ *  or mark up the first); without it, the first is opened. */
+export function openImage(root, { download, drafts, openIn = null, several = null }) {
+  root.innerHTML = `<input type="file" id="imgFile" class="ed-file" accept="${ACCEPT.join(',')}" multiple tabindex="-1" aria-hidden="true">
     <div class="main-content ed-main"><div id="imageEditor" class="ed-box"></div><p class="ed-status" id="imageStatus" role="status"></p></div>`;
   const $ = (s) => root.querySelector(s);
   const box = $('#imageEditor'); const input = $('#imgFile');
@@ -41,9 +43,10 @@ export function openImage(root, { download, drafts, openIn = null }) {
     text: 'Add text, highlights, arrows, drawings, tables and a signature to a PNG or JPG, then download it as PNG, JPG or PDF at its own size. The original file is not changed.',
     accept: ACCEPT, what: 'PNG and JPG pictures (and HEIC in Safari)', limit: 'PNG or JPG up to 50 MB · very large photos are made smaller to fit · drafts stay on this device',
     help: 'A screenshot copied to the clipboard opens straight away with Ctrl+V. Hold Shift for straight lines and squares. Zoom with Ctrl + mouse wheel, a pinch, or − / +.',
-    zone: root, onFiles: (fs) => openFile(fs[0]) });
+    multiple: !!several, zone: root, onFiles: (fs) => take(fs) });
   card();
-  input.onchange = () => { const f = input.files[0]; input.value = ''; if (f) openFile(f); };
+  const take = (fs) => { if (fs.length > 1 && several) several(fs); else if (fs[0]) openFile(fs[0]); };
+  input.onchange = () => { const fs = [...input.files]; input.value = ''; take(fs); };
   // A pasted screenshot comes named image.png by the browser: it is named after the time it was pasted instead.
   let pastedAt = 0; document.addEventListener('paste', () => { pastedAt = Date.now(); }, true);
   const pastedName = (f) => { const d = new Date(); return `Screenshot ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${f.type === 'image/jpeg' ? 'jpg' : 'png'}`; };

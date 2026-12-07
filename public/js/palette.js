@@ -1,6 +1,6 @@
 // Find a tool (Ctrl/⌘+K): a dialog that lists the tools and a few real actions, filtered as you type (names, what
 // they do, and English and Thai keywords). Arrows move, Enter opens, Esc closes and gives focus back.
-// items: [{ group: 'Tools' | 'Actions', name, note, keys, run() }]
+// items: [{ group: 'Tools' | 'Actions', name, note, keys, own (the keys are the action's own), run() }]
 
 let box = null;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11,7 +11,10 @@ function score(it, q) {
   const name = fold(it.name), rest = fold(`${it.note} ${it.keys || ''}`);
   const words = q.split(/\s+/).filter(Boolean);
   if (!words.every((w) => name.includes(w) || rest.includes(w))) return 0;
-  return (name.startsWith(words[0]) ? 4 : 0) + words.filter((w) => name.includes(w)).length * 2 + (it.group === 'Tools' ? 1 : 0);
+  // An action with its own keywords gets 2 more for a word that only those keywords hold ("compress pdf" → Make a
+  // scanned PDF smaller, above Organise PDFs, whose keywords also say compress).
+  const own = it.own ? words.filter((w) => !name.includes(w) && fold(it.keys).includes(w)).length * 2 : 0;
+  return (name.startsWith(words[0]) ? 4 : 0) + words.filter((w) => name.includes(w)).length * 2 + own + (it.group === 'Tools' ? 1 : 0);
 }
 
 /** Opens the dialog; `opener` gets the focus back when it closes. */
@@ -40,8 +43,9 @@ export function openPalette(items, opener = document.activeElement) {
   const draw = () => {
     const q = fold(input.value.trim());
     shown = items.map((it) => [it, score(it, q)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([it]) => it);
-    // Tools first, then actions, each group in score order.
-    shown = [...shown.filter((it) => it.group === 'Tools'), ...shown.filter((it) => it.group !== 'Tools')];
+    // One group, then the other, each in score order: the group with the best match comes first (Tools on a tie).
+    const tools = shown.filter((it) => it.group === 'Tools'); const acts = shown.filter((it) => it.group !== 'Tools');
+    shown = acts.length && tools.length && score(acts[0], q) > score(tools[0], q) ? [...acts, ...tools] : [...tools, ...acts];
     sel = 0;
     if (!shown.length) { list.innerHTML = `<p class="pal-none">Nothing matches “${esc(input.value.trim())}”. Try a tool name, a file type such as pdf or xlsx, or a job such as merge or chart.</p>`; input.setAttribute('aria-activedescendant', ''); return; }
     let last = ''; let k = 0;

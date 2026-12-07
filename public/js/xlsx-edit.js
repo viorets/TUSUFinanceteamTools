@@ -126,6 +126,7 @@ export async function openXlsxEditor(root, bytes) {
     { tab: 'Insert', groups: [
       { label: 'Rows', items: [{ btn: 'xe-rowup', icon: RI.rowAbove, title: 'Insert rows above' }, { btn: 'xe-rowdn', icon: RI.rowBelow, title: 'Insert rows below' }, { btn: 'xe-rowdel', icon: RI.rowDel, title: 'Delete rows' }] },
       { label: 'Columns', items: [{ btn: 'xe-colleft', icon: RI.colLeft, title: 'Insert columns left' }, { btn: 'xe-colright', icon: RI.colRight, title: 'Insert columns right' }, { btn: 'xe-coldel', icon: RI.colDel, title: 'Delete columns' }] },
+      { label: 'Charts', items: [{ btn: 'xe-chart', icon: RI.chart, title: 'Make a chart from this sheet, edits included (opens Chart from Excel)', text: 'Chart' }] },
     ] },
     { tab: 'Formulas', groups: [
       { label: 'Functions', items: [{ btn: 'xe-fnlist', icon: RI.fx, title: 'Insert function', text: 'Insert function' }, { btn: 'xe-autosum', icon: RI.sum, title: 'AutoSum', text: 'AutoSum' }] },

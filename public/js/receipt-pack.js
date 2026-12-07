@@ -11,6 +11,7 @@ import { suggestTotal, suggestDate, datesIn, linesOf } from './receipt-read.js';
 import { xlsx } from './libs.js';
 import { BI, askBox, noticeBox, openCard, progress } from './view-tools.js';
 
+const GRIP = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 const ACCEPT = ['.pdf', '.png', '.jpg', '.jpeg', 'application/pdf', 'image/png', 'image/jpeg'];
 const WHAT = 'PDFs and PNG or JPG photos';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -118,6 +119,7 @@ export function openReceiptPack(root, { download, jszip }) {
         <div class="rp-body">
           <div class="rp-head"><b>Receipt ${k + 1}</b><span class="rp-meta">${esc(names)} · ${pages} in the PDF</span>
             <span class="rp-acts">
+              ${n > 1 ? `<button type="button" class="bt-ic rp-grip" data-act="grip" aria-label="Drag to move receipt ${k + 1}; or use Move up and Move down" title="Drag to move">${GRIP}</button>` : ''}
               <button type="button" class="bt-ic" data-act="up" aria-label="Move receipt ${k + 1} up" title="Move up"${k ? '' : ' disabled'}>${RI.up}</button>
               <button type="button" class="bt-ic" data-act="down" aria-label="Move receipt ${k + 1} down" title="Move down"${k < n - 1 ? '' : ' disabled'}>${RI.down}</button>
               <button type="button" class="bt-ic" data-act="rot" aria-label="Turn receipt ${k + 1} a quarter turn" title="Turn a quarter turn">${RI.rot}</button>
@@ -184,16 +186,64 @@ export function openReceiptPack(root, { download, jszip }) {
     if (moved != null) { root.querySelectorAll('.rp-row')[moved]?.querySelector(`[data-act="${act}"]:not(:disabled)`)?.focus(); say(`Receipt moved to position ${moved + 1}.`); }
     else if (act === 'rot') root.querySelectorAll('.rp-row')[k]?.querySelector('[data-act="rot"]')?.focus();
   });
-  async function view(r, k, j) { // the page large enough to read, beside nothing else: check, then close
+  // Dragging a receipt by its grip (mouse, finger or pencil): the row follows, a line shows where it will go.
+  let drag = null;
+  const list = $('#rpList');
+  const others = () => [...list.children].filter((x) => x !== drag.li);
+  const clearMarks = () => list.querySelectorAll('.rp-before, .rp-after').forEach((x) => x.classList.remove('rp-before', 'rp-after'));
+  list.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.rp-grip'); if (!g || st.busy || e.button > 0) return;
+    e.preventDefault(); const li = g.closest('.rp-row'); const rows = [...list.children];
+    const top = (x) => x.getBoundingClientRect().top + scrollY;
+    drag = { li, g, id: e.pointerId, from: rows.indexOf(li), to: rows.indexOf(li), y0: e.clientY + scrollY, mids: null };
+    drag.mids = others().map((x) => top(x) + x.offsetHeight / 2);
+    g.setPointerCapture(e.pointerId); li.classList.add('rp-dragging');
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (e.clientY < 70) scrollBy(0, -14); else if (e.clientY > innerHeight - 70) scrollBy(0, 14);
+    const dy = e.clientY + scrollY - drag.y0; drag.li.style.transform = `translateY(${dy}px)`;
+    const y = e.clientY + scrollY; drag.to = drag.mids.filter((m) => m < y).length; // goes where the pointer is
+    clearMarks(); const o = others();
+    if (drag.to !== drag.from) { if (drag.to < o.length) o[drag.to].classList.add('rp-before'); else o[o.length - 1]?.classList.add('rp-after'); }
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { li, from, to } = drag; drag = null; li.style.transform = ''; li.classList.remove('rp-dragging'); clearMarks();
+    if (e.type === 'pointercancel' || to === from) return;
+    const [r] = st.receipts.splice(from, 1); st.receipts.splice(to, 0, r); draw();
+    root.querySelectorAll('.rp-row')[to]?.querySelector('.rp-grip')?.focus(); say(`Receipt moved to position ${to + 1}.`);
+  };
+  list.addEventListener('pointerup', endDrag); list.addEventListener('pointercancel', endDrag);
+
+  async function view(r, k, j) { // the page large enough to read: zoom in to check the small print, then close
     const p = r.pages[j]; const page = await p.f.doc.getPage(p.i + 1); const vp1 = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: 1400 / Math.max(vp1.width, vp1.height) });
+    const vp = page.getViewport({ scale: 2400 / Math.max(vp1.width, vp1.height) });
     const src = document.createElement('canvas'); src.width = Math.round(vp.width); src.height = Math.round(vp.height);
     const c0 = src.getContext('2d'); c0.fillStyle = '#fff'; c0.fillRect(0, 0, src.width, src.height);
     try { await page.render({ canvasContext: c0, viewport: vp }).promise; } catch { /* white paper */ }
     const q = p.rot % 180; const c = document.createElement('canvas'); c.width = q ? src.height : src.width; c.height = q ? src.width : src.height;
     const ctx = c.getContext('2d'); ctx.translate(c.width / 2, c.height / 2); ctx.rotate((p.rot * Math.PI) / 180); ctx.drawImage(src, -src.width / 2, -src.height / 2);
     const url = c.toDataURL('image/jpeg', 0.9); src.width = src.height = c.width = c.height = 0;
-    await noticeBox(`Receipt ${k + 1}${r.pages.length > 1 ? `, page ${j + 1} of ${r.pages.length}` : ''}`, `<img class="rp-big" src="${url}" alt="Receipt ${k + 1}${r.pages.length > 1 ? `, page ${j + 1}` : ''}">`, [{ v: true, label: 'Close', primary: true }]);
+    const alt = `Receipt ${k + 1}${r.pages.length > 1 ? `, page ${j + 1}` : ''}`;
+    const shown = noticeBox(`Receipt ${k + 1}${r.pages.length > 1 ? `, page ${j + 1} of ${r.pages.length}` : ''}`,
+      `<div class="rp-zoom" role="group" aria-label="Zoom"><button type="button" class="bt-ic" data-z="out" aria-label="Zoom out" title="Zoom out">−</button><span class="rp-zl" aria-live="polite">Fit</span><button type="button" class="bt-ic" data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="gc-btn gc-quiet rp-fit" data-z="fit">Fit</button></div>
+      <div class="rp-bigbox"><img class="rp-big" src="${url}" alt="${alt}"></div>`, [{ v: true, label: 'Close', primary: true }]);
+    const box = [...document.querySelectorAll('.rp-bigbox')].pop(); const img = box?.querySelector('img');
+    if (img) {
+      let z = 1; let fitW = 0; const label = box.previousElementSibling.querySelector('.rp-zl');
+      const set = (nz, cx = 0.5, cy = 0.5) => { // keeps the point under (cx, cy) of the box in place
+        if (!fitW) fitW = img.getBoundingClientRect().width; nz = Math.min(6, Math.max(1, nz));
+        const px = (box.scrollLeft + box.clientWidth * cx) / (img.offsetWidth || 1); const py = (box.scrollTop + box.clientHeight * cy) / (img.offsetHeight || 1);
+        z = nz; box.classList.toggle('rp-zoomed', z > 1); img.style.width = z > 1 ? `${Math.round(fitW * z)}px` : '';
+        box.scrollLeft = px * img.offsetWidth - box.clientWidth * cx; box.scrollTop = py * img.offsetHeight - box.clientHeight * cy;
+        label.textContent = z > 1 ? `${Math.round(z * 100)}%` : 'Fit';
+      };
+      box.previousElementSibling.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const d = b.dataset.z; set(d === 'fit' ? 1 : d === 'in' ? z * 1.5 : z / 1.5); });
+      img.addEventListener('dblclick', (e) => { const b = box.getBoundingClientRect(); set(z > 1 ? 1 : 2.5, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); });
+      box.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const b = box.getBoundingClientRect(); set(z * (e.deltaY < 0 ? 1.25 : 0.8), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); }, { passive: false });
+    }
+    await shown;
     root.querySelectorAll('.rp-row')[k]?.querySelector(`[data-view="${j}"]`)?.focus();
   }
   const focusField = (r, key) => $(`#rp-${r.id}-${key}`)?.focus();

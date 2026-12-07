@@ -228,14 +228,30 @@ export function openChart(root) {
                 const uniqueValues = [...new Set(rawData.map(item => item[col]))].filter(val => val !== undefined && val !== null);
 
                 if (uniqueValues.length > 0 && uniqueValues.length < 100) {
-                    const group = document.createElement('div');
-                    group.className = 'control-group';
-
-                    const label = document.createElement('label');
-                    label.textContent = col;
+                    // One column's values, folded away until opened; a long list gets a search box.
+                    const group = document.createElement('details');
+                    group.className = 'cx-filter';
+                    const summary = document.createElement('summary');
+                    const name = document.createElement('span'); name.textContent = col;
+                    const count = document.createElement('small'); count.className = 'cx-fcount';
+                    summary.append(name, count);
+                    const setCount = () => { const k = (filterState[col] || []).length; count.textContent = k ? `${k} of ${uniqueValues.length} ticked` : `${uniqueValues.length} values`; };
+                    setCount();
+                    group.appendChild(summary);
 
                     const cbListContainer = document.createElement('div');
                     cbListContainer.className = 'cb-list-container';
+
+                    if (uniqueValues.length > 8) {
+                        const find = document.createElement('input');
+                        find.type = 'search'; find.className = 'cx-fsearch'; find.placeholder = 'Find a value'; find.autocomplete = 'off';
+                        find.setAttribute('aria-label', `Find a value in ${col}`);
+                        find.addEventListener('input', () => {
+                            const t = find.value.trim().toLowerCase();
+                            cbListContainer.querySelectorAll('.cb-item').forEach((l) => { l.hidden = !!t && !l.textContent.toLowerCase().includes(t); });
+                        });
+                        group.appendChild(find);
+                    }
 
                     uniqueValues.forEach(val => {
                         const cbLabel = document.createElement('label');
@@ -248,6 +264,7 @@ export function openChart(root) {
                         cb.addEventListener('change', () => {
                             const checkedBoxes = Array.from(cbListContainer.querySelectorAll('input:checked')).map(el => el.value);
                             filterState[col] = checkedBoxes;
+                            setCount();
                             applyFilters();
                         });
 
@@ -256,7 +273,6 @@ export function openChart(root) {
                         cbListContainer.appendChild(cbLabel);
                     });
 
-                    group.appendChild(label);
                     group.appendChild(cbListContainer);
                     dynamicFiltersContainer.appendChild(group);
                 }

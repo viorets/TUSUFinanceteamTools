@@ -91,12 +91,12 @@
   --glass-shadow: 0 12px 32px rgba(0, 0, 0, .35);
   --glass-solid: #1b2124;
   --glass-bar-tint: linear-gradient(135deg, rgba(20, 25, 28, .94), rgba(20, 25, 28, .90)); /* bars float over white paper */
-  /* Feedback's four blue glows at about half strength: a slight gradient. */
+  /* Feedback's four blue glows at about its full strength (8 Dec: half was too faint on the iPad). */
   --backdrop:
-    radial-gradient(45vmax 40vmax at 8% 8%, rgba(10, 132, 255, .11), transparent 70%),
-    radial-gradient(40vmax 35vmax at 92% 12%, rgba(90, 200, 250, .07), transparent 70%),
-    radial-gradient(45vmax 45vmax at 85% 92%, rgba(0, 94, 184, .12), transparent 70%),
-    radial-gradient(40vmax 40vmax at 12% 90%, rgba(60, 120, 220, .08), transparent 70%),
+    radial-gradient(45vmax 40vmax at 8% 8%, rgba(10, 132, 255, .22), transparent 70%),
+    radial-gradient(40vmax 35vmax at 92% 12%, rgba(90, 200, 250, .14), transparent 70%),
+    radial-gradient(45vmax 45vmax at 85% 92%, rgba(0, 94, 184, .24), transparent 70%),
+    radial-gradient(40vmax 40vmax at 12% 90%, rgba(60, 120, 220, .16), transparent 70%),
     linear-gradient(180deg, #0c1220, #0a0f1a);
 }
 @media (prefers-color-scheme: dark) {
@@ -108,12 +108,12 @@
     --glass-shadow: 0 12px 32px rgba(0, 0, 0, .35);
     --glass-solid: #1b2124;
     --glass-bar-tint: linear-gradient(135deg, rgba(20, 25, 28, .94), rgba(20, 25, 28, .90)); /* bars float over white paper */
-    /* Feedback's four blue glows at about half strength: a slight gradient. */
+    /* Feedback's four blue glows at about its full strength (8 Dec: half was too faint on the iPad). */
     --backdrop:
-      radial-gradient(45vmax 40vmax at 8% 8%, rgba(10, 132, 255, .11), transparent 70%),
-      radial-gradient(40vmax 35vmax at 92% 12%, rgba(90, 200, 250, .07), transparent 70%),
-      radial-gradient(45vmax 45vmax at 85% 92%, rgba(0, 94, 184, .12), transparent 70%),
-      radial-gradient(40vmax 40vmax at 12% 90%, rgba(60, 120, 220, .08), transparent 70%),
+      radial-gradient(45vmax 40vmax at 8% 8%, rgba(10, 132, 255, .22), transparent 70%),
+      radial-gradient(40vmax 35vmax at 92% 12%, rgba(90, 200, 250, .14), transparent 70%),
+      radial-gradient(45vmax 45vmax at 85% 92%, rgba(0, 94, 184, .24), transparent 70%),
+      radial-gradient(40vmax 40vmax at 12% 90%, rgba(60, 120, 220, .16), transparent 70%),
       linear-gradient(180deg, #0c1220, #0a0f1a);
   }
 }
