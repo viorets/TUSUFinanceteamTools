@@ -164,7 +164,9 @@ export async function openXlsxEditor(root, bytes) {
   const mctx = document.createElement('canvas').getContext('2d');
   function buildGeo() {
     const v = vs();
-    const nR = Math.max(ws.rowCount, v.sel.r2, v.sel.r) + 200; const nC = Math.min(16384, Math.max(ws.columnCount, v.sel.c2, v.sel.c) + 26);
+    // the grid reaches past the data and past every merged range (a title merged across A1:AG1 keeps its width)
+    const mEnd = Object.values(ws._merges || {}).reduce((a, m) => { const mm = m.model || m; return [Math.max(a[0], mm.bottom || 0), Math.max(a[1], mm.right || 0)]; }, [0, 0]);
+    const nR = Math.max(ws.rowCount, v.sel.r2, v.sel.r, mEnd[0]) + 200; const nC = Math.min(16384, Math.max(ws.columnCount, v.sel.c2, v.sel.c, mEnd[1]) + 26);
     const dW = Math.round((ws.properties.defaultColWidth || 8.43) * 7 + 5); const dH = Math.round((ws.properties.defaultRowHeight || 15) * 4 / 3);
     const colW = new Float64Array(nC + 2); const rowH = new Float64Array(nR + 2);
     for (let c = 1; c <= nC; c++) { const col = c <= ws.columnCount + 1 ? ws.getColumn(c) : null; colW[c] = col?.hidden ? 0 : col?.width ? Math.round(col.width * 7 + 5) : dW; }
@@ -198,8 +200,10 @@ export async function openXlsxEditor(root, bytes) {
     let h = 0;
     row.eachCell({ includeEmpty: false }, (cell) => {
       const t = shownText(cell, valueOf(sheet, cell)); if (!t) return;
+      const pt = cell.font?.size || 11; const px = pt * 4 / 3;
+      h = Math.max(h, Math.ceil(px * 1.31)); // one line of the cell's font, as Excel sizes a row (11 pt → 20 px, 20 pt → 35 px)
       const wrap = cell.alignment?.wrapText || t.includes('\n'); if (!wrap) return;
-      const pt = cell.font?.size || 11; const px = pt * 4 / 3; mctx.font = `${px}px ${cell.font?.name ? `"${cell.font.name}",` : ''}sans-serif`;
+      mctx.font = `${px}px ${cell.font?.name ? `"${cell.font.name}",` : ''}sans-serif`;
       const w = Math.max(20, (colW[cell.col] || 64) - 8); let lines = 0;
       t.split('\n').forEach((p) => { lines += Math.max(1, Math.ceil(mctx.measureText(p).width / w)); });
       h = Math.max(h, Math.ceil(lines * px * 1.25 + 6));
