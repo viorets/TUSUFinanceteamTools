@@ -271,7 +271,15 @@ export function openMd(root, { download, zip }) {
   });
   doc.contentEditable = 'true'; doc.spellcheck = true; prev.setAttribute('aria-label', 'Formatted page (editable)');
   let pullT = 0; let lastPane = 'text'; let fromPage = false;
-  const later = () => { clearTimeout(pullT); pullT = setTimeout(pull, 450); };
+  // Not while the caret sits on an empty line (just made with Enter, or its text deleted): that line has no Markdown
+  // yet, so the redraw dropped it and the caret jumped back to the line above, and what was typed next joined that
+  // line. Typing on it, or leaving the page, carries the edit over (pullT -1: an edit still waiting).
+  const emptyHere = () => {
+    const n = getSelection().anchorNode; if (!n || !doc.contains(n)) return false;
+    const el = (n.nodeType === 1 ? n : n.parentElement).closest('p, li, h1, h2, h3, h4, h5, h6');
+    return !!el && doc.contains(el) && !el.textContent.trim();
+  };
+  const later = () => { clearTimeout(pullT); pullT = setTimeout(() => { if (emptyHere()) pullT = -1; else pull(); }, 450); };
   doc.addEventListener('focusin', () => { lastPane = 'prev'; try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* old browser */ } });
   ta.addEventListener('focusin', () => { lastPane = 'text'; });
   doc.addEventListener('input', (e) => {
@@ -301,13 +309,26 @@ export function openMd(root, { download, zip }) {
     }
   });
   // Characters from the start of the page to the caret, and back (the caret survives the page being redrawn).
+  // Line breaks between blocks and list items are not counted: the redrawn page has them, but blocks made on the page
+  // do not, so counting them put the caret back a few characters early.
+  const LAYOUT = /^(UL|OL|TABLE|THEAD|TBODY|TFOOT|TR|BLOCKQUOTE)$/;
+  const counted = (t) => !(/^\s*$/.test(t.data) && (t.parentNode === doc || LAYOUT.test(t.parentNode.nodeName)));
   function caretOffset() {
     const sel = getSelection(); if (!sel.rangeCount || !doc.contains(sel.anchorNode)) return null;
-    const r = document.createRange(); r.selectNodeContents(doc); r.setEnd(sel.anchorNode, sel.anchorOffset); return r.toString().length;
+    const r = document.createRange(); r.selectNodeContents(doc); r.setEnd(sel.anchorNode, sel.anchorOffset); let n = r.toString().length;
+    const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); let t;
+    while ((t = w.nextNode())) { if (!r.intersectsNode(t)) break; if (!counted(t)) n -= t === sel.anchorNode ? sel.anchorOffset : t.data.length; }
+    // At the start of a line (Enter in the middle of a paragraph), n is also the end of the line above: + 0.5 says
+    // which of the two.
+    const node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    const blk = node.closest('p, li, h1, h2, h3, h4, h5, h6, td, th, pre');
+    if (n && blk && doc.contains(blk)) { const b = document.createRange(); b.selectNodeContents(blk); b.setEnd(sel.anchorNode, sel.anchorOffset); if (!b.toString()) n += 0.5; }
+    return n;
   }
   function placeCaret(n) {
-    const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); let t;
-    while ((t = w.nextNode())) { if (n <= t.data.length) break; n -= t.data.length; }
+    const start = n % 1 !== 0; n = Math.floor(n);
+    const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT, { acceptNode: (x) => (counted(x) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }); let t;
+    while ((t = w.nextNode())) { if (start ? n < t.data.length : n <= t.data.length) break; n -= t.data.length; }
     doc.focus({ preventScroll: true }); const sel = getSelection(); const r = document.createRange();
     if (t) r.setStart(t, Math.min(n, t.data.length)); else { r.selectNodeContents(doc); r.collapse(false); }
     r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
