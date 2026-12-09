@@ -140,7 +140,11 @@
 .de-paged .de-page .de-tbl.de-borders td { border-width: 0 1px 1px 0; }
 .de-paged .de-page .de-tbl.de-borders tr:first-child > td { border-top-width: 1px; }
 .de-paged .de-page .de-tbl.de-borders td:first-child { border-left-width: 1px; }
-.de-paged .de-page .de-tbl.de-borders tr.de-pgtop > td { border-top-width: 1px; }
+/* A table carried onto a new page: its top line, drawn over the cell so the row keeps its height (a border here
+   moved every row after it down 1px per page, after the rows had been laid out). */
+.de-paged .de-page .de-tbl.de-borders tr.de-pgtop > td { position: relative; }
+.de-paged .de-page .de-tbl.de-borders tr.de-pgtop > td::before { content: ''; position: absolute; top: 0; left: 0; right: -1px; border-top: 1px solid #000; pointer-events: none; }
+.de-paged .de-page .de-tbl.de-borders tr.de-pgtop > td:first-child::before { left: -1px; }
 .de-fld { white-space: pre; }
 .de-pnnote { margin: 0; font-size: 12px; color: var(--ink-2); }
 .de-pnprev { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 14px; }
